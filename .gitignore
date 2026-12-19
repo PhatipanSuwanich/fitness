@@ -1,0 +1,31 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.tsbuildinfo
+
+# Environment variables (block all .env*, allow empty template)
+.env
+.env.*
+!.env.example
+
+# Secrets, private keys & Firebase credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+google-services.json
+GoogleService-Info.plist
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+
+# Logs & OS/Editor files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

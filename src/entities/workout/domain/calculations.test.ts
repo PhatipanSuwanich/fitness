@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_PROGRAMS } from '@/entities/exercise';
+import { computeDailyStats, mergeActiveLogs } from './calculations';
+
+describe('Workout Domain Calculations', () => {
+  it('computes doneSets, totalSets, totalVolume, and progressPercent', () => {
+    const exercises = DEFAULT_PROGRAMS.push.exercises.slice(0, 2);
+    const logs = {
+      [exercises[0].id]: [
+        { weight: 60, reps: 8, done: true },
+        { weight: 60, reps: 8, done: false },
+      ],
+      [exercises[1].id]: [
+        { weight: 50, reps: 10, done: true },
+      ],
+    };
+
+    const stats = computeDailyStats(exercises, logs);
+    expect(stats.totalSets).toBe(3);
+    expect(stats.doneSets).toBe(2);
+    expect(stats.totalVolume).toBe(60 * 8 + 50 * 10);
+    expect(stats.progressPercent).toBe(67);
+  });
+
+  it('merges cloud activeLogs and pre-fills missing exercises from previousLogs', () => {
+    const exercisesByDay = {
+      push: DEFAULT_PROGRAMS.push.exercises.slice(0, 2),
+      pull: [],
+      legs: [],
+    };
+
+    const ex0 = exercisesByDay.push[0];
+    const ex1 = exercisesByDay.push[1];
+
+    const merged = mergeActiveLogs(
+      {
+        push: {
+          [ex0.id]: [{ weight: 70, reps: 6, done: true }],
+        },
+      },
+      {
+        [ex1.id]: [{ weight: 55, reps: 9 }],
+      },
+      exercisesByDay,
+    );
+
+    expect(merged.push[ex0.id]).toEqual([{ weight: 70, reps: 6, done: true }]);
+    expect(merged.push[ex1.id][0]).toEqual({ weight: 55, reps: 9, done: false });
+    expect(merged.push[ex1.id]).toHaveLength(ex1.defaultSets);
+  });
+
+  it('pre-fills untouched blank activeLogs sets from previousLogs without overwriting edited sets', () => {
+    const exercisesByDay = {
+      push: DEFAULT_PROGRAMS.push.exercises.slice(0, 2),
+      pull: [],
+      legs: [],
+    };
+    const [ex0, ex1] = exercisesByDay.push;
+
+    const merged = mergeActiveLogs(
+      {
+        push: {
+          [ex0.id]: [
+            { weight: '', reps: ex0.defaultReps, done: false },
+            { weight: '', reps: ex0.defaultReps, done: false },
+          ],
+          [ex1.id]: [
+            { weight: 0, reps: 10, done: false },
+            { weight: '', reps: 10, done: false },
+          ],
+        },
+      },
+      {
+        [ex0.id]: [
+          { weight: 20, reps: 15 },
+          { weight: 30, reps: 12 },
+        ],
+        [ex1.id]: [
+          { weight: 40, reps: 12 },
+          { weight: 40, reps: 10 },
+        ],
+      },
+      exercisesByDay,
+    );
+
+    expect(merged.push[ex0.id]).toEqual([
+      { weight: 20, reps: 15, done: false },
+      { weight: 30, reps: 12, done: false },
+    ]);
+    // ex1 has an explicit numeric 0 set, so it must NOT be overwritten
+    expect(merged.push[ex1.id]).toEqual([
+      { weight: 0, reps: 10, done: false },
+      { weight: '', reps: 10, done: false },
+    ]);
+  });
+
+  it('marks Pec Deck Machine Fly (push_6) as hidden while keeping it in DEFAULT_PROGRAMS', () => {
+    const pecDeck = DEFAULT_PROGRAMS.push.exercises.find((e) => e.id === 'push_6');
+    expect(pecDeck).toBeDefined();
+    expect(pecDeck?.hidden).toBe(true);
+  });
+});

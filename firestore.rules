@@ -1,0 +1,45 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.data.updatedAt is number;
+      allow delete: if false;
+
+      match /customExercises/{exerciseId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.day in ['push', 'pull', 'legs'];
+        allow delete: if isOwner(userId);
+      }
+
+      match /personalRecords/{exerciseId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.maxWeight is number
+          && request.resource.data.maxWeight > 0
+          && request.resource.data.day in ['push', 'pull', 'legs'];
+        allow delete: if isOwner(userId);
+      }
+
+      match /workoutSessions/{sessionId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && request.resource.data.day in ['push', 'pull', 'legs']
+          && request.resource.data.timestamp is number
+          && request.resource.data.totalVolume is number
+          && request.resource.data.completedSets is number;
+        allow update: if false;
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}
