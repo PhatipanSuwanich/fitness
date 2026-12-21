@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ensureAudioCtx,
-  isBackgroundRestAudioActive,
-  playBeep,
-  playRestCompleteChime,
-  startBackgroundRestAudio,
-  stopBackgroundRestAudio,
-} from '@/shared';
+import { ensureAudioCtx, playBeep, playRestCompleteChime } from '@/shared';
+import { getCompletionAlert, getCountdownAlert } from '../domain/restAlerts';
+
+function triggerVibrate(pattern: number | number[] | null): void {
+  if (pattern === null || typeof navigator === 'undefined') return;
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // ignore unsupported vibration APIs
+  }
+}
 
 export interface RestTimerState {
   active: boolean;
@@ -64,12 +67,6 @@ export function useRestTimer() {
   stateRef.current = state;
 
   useEffect(() => {
-    return () => {
-      stopBackgroundRestAudio();
-    };
-  }, []);
-
-  useEffect(() => {
     if (!state.active || state.paused) return;
 
     const syncFromWallClock = () => {
@@ -80,22 +77,21 @@ export function useRestTimer() {
 
       if (nextRemaining > 0 && nextRemaining <= 5 && lastBeepSecRef.current !== nextRemaining) {
         lastBeepSecRef.current = nextRemaining;
-        if (!isBackgroundRestAudioActive()) {
-          playBeep(660, 0.08, 0.18, 'sine', soundEnabledRef.current);
+        const alert = getCountdownAlert(nextRemaining, soundEnabledRef.current);
+        if (alert.sound === 'countdown') {
+          playBeep(660, 0.08, 0.18, 'sine', true);
         }
+        triggerVibrate(alert.vibratePattern);
       }
 
       if (nextRemaining <= 0 && !completedRef.current) {
         completedRef.current = true;
         endsAtMsRef.current = null;
-        if (!isBackgroundRestAudioActive()) {
-          playRestCompleteChime(soundEnabledRef.current);
+        const alert = getCompletionAlert(soundEnabledRef.current);
+        if (alert.sound === 'complete') {
+          playRestCompleteChime(true);
         }
-        try {
-          navigator.vibrate?.([200, 100, 200, 100, 350]);
-        } catch {
-          // ignore
-        }
+        triggerVibrate(alert.vibratePattern);
         notifyRestFinished(exerciseNameRef.current);
         setState((prev) => ({
           ...prev,
@@ -133,12 +129,6 @@ export function useRestTimer() {
     completedRef.current = false;
     exerciseNameRef.current = exerciseName;
 
-    if (soundEnabledRef.current) {
-      startBackgroundRestAudio(total, exerciseName);
-    } else {
-      stopBackgroundRestAudio();
-    }
-
     setState((prev) => ({
       ...prev,
       active: true,
@@ -152,6 +142,24 @@ export function useRestTimer() {
 
   const adjustRestTimer = useCallback((delta: number) => {
     const prev = stateRef.current;
+
+    if (!prev.active && prev.remainingSec === 0) {
+      if (delta <= 0) return;
+      const nextRem = Math.max(5, delta);
+      endsAtMsRef.current = Date.now() + nextRem * 1000;
+      lastBeepSecRef.current = null;
+      completedRef.current = false;
+      setState((curr) => ({
+        ...curr,
+        active: true,
+        paused: false,
+        minimized: false,
+        remainingSec: nextRem,
+        totalSec: Math.max(curr.totalSec, nextRem),
+      }));
+      return;
+    }
+
     const baseRem =
       prev.active && !prev.paused && endsAtMsRef.current !== null
         ? Math.max(0, Math.ceil((endsAtMsRef.current - Date.now()) / 1000))
@@ -162,9 +170,6 @@ export function useRestTimer() {
       endsAtMsRef.current = Date.now() + nextRem * 1000;
       lastBeepSecRef.current = null;
       completedRef.current = false;
-      if (soundEnabledRef.current) {
-        startBackgroundRestAudio(nextRem, prev.exerciseName);
-      }
     }
 
     setState((curr) => ({
@@ -185,7 +190,6 @@ export function useRestTimer() {
           ? Math.max(1, Math.ceil((endsAtMsRef.current - Date.now()) / 1000))
           : prev.remainingSec;
       endsAtMsRef.current = null;
-      stopBackgroundRestAudio();
       setState((curr) => ({ ...curr, paused: true, remainingSec: frozenRem }));
       return;
     }
@@ -193,9 +197,6 @@ export function useRestTimer() {
     endsAtMsRef.current = Date.now() + prev.remainingSec * 1000;
     lastBeepSecRef.current = null;
     completedRef.current = false;
-    if (soundEnabledRef.current) {
-      startBackgroundRestAudio(prev.remainingSec, prev.exerciseName);
-    }
     setState((curr) => ({ ...curr, paused: false }));
   }, []);
 
@@ -215,9 +216,6 @@ export function useRestTimer() {
     lastBeepSecRef.current = null;
     completedRef.current = false;
     exerciseNameRef.current = 'พักระหว่างเซตทั่วไป';
-    if (soundEnabledRef.current) {
-      startBackgroundRestAudio(total, 'พักระหว่างเซตทั่วไป');
-    }
     setState((curr) => ({
       ...curr,
       active: true,
@@ -233,7 +231,6 @@ export function useRestTimer() {
     endsAtMsRef.current = null;
     lastBeepSecRef.current = null;
     completedRef.current = false;
-    stopBackgroundRestAudio();
     setState((prev) => ({
       ...prev,
       active: false,
@@ -248,17 +245,9 @@ export function useRestTimer() {
     const next = !prev.soundEnabled;
     soundEnabledRef.current = next;
     if (next) {
-      if (prev.active && !prev.paused) {
-        const curRem =
-          endsAtMsRef.current !== null
-            ? Math.max(1, Math.ceil((endsAtMsRef.current - Date.now()) / 1000))
-            : prev.remainingSec;
-        startBackgroundRestAudio(curRem, prev.exerciseName);
-      } else {
-        playBeep(880, 0.08, 0.15, 'sine', true);
-      }
+      playBeep(880, 0.08, 0.15, 'sine', true);
     } else {
-      stopBackgroundRestAudio();
+      triggerVibrate(40);
     }
     setState((curr) => ({ ...curr, soundEnabled: next }));
   }, []);

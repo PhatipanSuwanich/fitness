@@ -25,6 +25,13 @@ const firebaseConfig = {
 
 let cachedClients: FirebaseClients | null = null;
 
+const SEED_OWNER_UID = (import.meta.env.VITE_SEED_OWNER_UID as string | undefined)?.trim() || '';
+
+export function isSeedOwner(uid: string | null): boolean {
+  if (!uid || !SEED_OWNER_UID) return false;
+  return uid === SEED_OWNER_UID;
+}
+
 export function isFirebaseConfigured(): boolean {
   return Boolean(
     firebaseConfig.apiKey &&

@@ -1,4 +1,4 @@
-import { AlarmClock, Dumbbell, LogOut } from 'lucide-react';
+import { AlarmClock, Download, Dumbbell, LogOut } from 'lucide-react';
 import type { TabKey } from '@/entities/exercise';
 import type { SyncStatus } from '@/entities/workout';
 import { StopwatchControls } from '@/features/session-stopwatch';
@@ -13,6 +13,7 @@ interface AppHeaderProps {
   onSelectTab: (tab: TabKey) => void;
   onToggleStopwatch: () => void;
   onRequestResetStopwatch: () => void;
+  onRequestInstall?: () => void;
   onRequestSignOut?: () => void;
 }
 
@@ -33,6 +34,7 @@ export function AppHeader({
   onSelectTab,
   onToggleStopwatch,
   onRequestResetStopwatch,
+  onRequestInstall,
   onRequestSignOut,
 }: AppHeaderProps) {
   const tabIdx = TAB_ITEMS.findIndex((t) => t.key === currentTab);
@@ -47,7 +49,7 @@ export function AppHeader({
           : 'bg-sky-400';
 
   return (
-    <header className="sticky top-0 z-40 bg-[#070d19]/88 backdrop-blur-xl border-b border-slate-800/80">
+    <header className="sticky top-0 z-40 safe-top bg-[#070d19]/88 backdrop-blur-xl border-b border-slate-800/80">
       <div className="max-w-xl mx-auto px-3.5 py-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl accent-bg accent-glow flex items-center justify-center shrink-0">
@@ -71,6 +73,17 @@ export function AppHeader({
             onToggle={onToggleStopwatch}
             onRequestReset={onRequestResetStopwatch}
           />
+          {onRequestInstall && (
+            <button
+              type="button"
+              onClick={onRequestInstall}
+              title="ติดตั้งแอปลงมือถือ"
+              aria-label="ติดตั้งแอปลงมือถือ"
+              className="w-8 h-9 rounded-xl bg-slate-900/90 hover:bg-orange-500/20 border border-slate-700/70 text-orange-300 flex items-center justify-center active:scale-90 transition shrink-0"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+          )}
           {onRequestSignOut && (
             <button
               type="button"

@@ -1,4 +1,9 @@
-export { getFirebaseClients, isFirebaseConfigured, type FirebaseClients } from './config/firebase';
+export {
+  getFirebaseClients,
+  isFirebaseConfigured,
+  isSeedOwner,
+  type FirebaseClients,
+} from './config/firebase';
 export { clamp, easeInOutCubic, easeInOutSine, lerp } from './lib/math';
 export { formatDuration, formatThaiDate } from './lib/format';
 export { copyToClipboard } from './lib/clipboard';

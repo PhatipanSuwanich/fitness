@@ -91,7 +91,16 @@ export function RestTimerModal({
             <button
               type="button"
               onClick={onToggleSound}
-              title="เปิด/ปิดเสียงบี๊บ (เล่นเสียงได้แม้สลับแอป)"
+              title={
+                restTimer.soundEnabled
+                  ? 'ปิดเสียง (สลับเป็นโหมดสั่นเมื่อใกล้หมดเวลา)'
+                  : 'เปิดเสียงบี๊บ (ตอนนี้ใช้โหมดสั่นเมื่อใกล้หมดเวลา)'
+              }
+              aria-label={
+                restTimer.soundEnabled
+                  ? 'ปิดเสียง (สลับเป็นโหมดสั่นเมื่อใกล้หมดเวลา)'
+                  : 'เปิดเสียงบี๊บ (ตอนนี้ใช้โหมดสั่นเมื่อใกล้หมดเวลา)'
+              }
               className="w-9 h-9 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-200 flex items-center justify-center active:scale-90 transition"
             >
               {restTimer.soundEnabled ? (

@@ -109,7 +109,7 @@ describe('Feature-Sliced Clean Architecture Boundaries', () => {
     for (const file of files) {
       const rel = path.relative(SRC_ROOT, file).replace(/\\/g, '/');
       const content = fs.readFileSync(file, 'utf-8');
-      if (/\b(?:window\.)?(?:alert|confirm|prompt)\s*\(/.test(content)) {
+      if (/(?<!\.)\b(?:alert|confirm|prompt)\s*\(|\bwindow\.(?:alert|confirm|prompt)\s*\(/.test(content)) {
         violations.push(rel);
       }
     }

@@ -185,7 +185,64 @@ export const SEED_WORKOUT_SESSIONS: Array<{
         { name: 'Seated Cable Row', maxWeight: 90, prevMax: 70 },
         { name: 'Cable Face Pull', maxWeight: 70, prevMax: 40 },
       ],
-      exercises: [],
+      exercises: [
+        {
+          id: 'pull_1',
+          name: 'Wide-Grip Lat Pulldown',
+          sets: [
+            { weight: 60, reps: 15 },
+            { weight: 70, reps: 12 },
+            { weight: 80, reps: 11 },
+            { weight: 95, reps: 10 },
+          ],
+        },
+        {
+          id: 'pull_2',
+          name: 'Chest-Supported Dumbbell Row',
+          sets: [
+            { weight: 10, reps: 10 },
+            { weight: 12, reps: 12 },
+            { weight: 10, reps: 10 },
+          ],
+        },
+        {
+          id: 'pull_3',
+          name: 'Seated Cable Row',
+          sets: [
+            { weight: 50, reps: 11 },
+            { weight: 65, reps: 13 },
+            { weight: 75, reps: 13 },
+            { weight: 90, reps: 12 },
+          ],
+        },
+        {
+          id: 'pull_5',
+          name: 'Straight-Arm Cable Pulldown',
+          sets: [
+            { weight: 60, reps: 12 },
+            { weight: 70, reps: 12 },
+            { weight: 80, reps: 10 },
+          ],
+        },
+        {
+          id: 'pull_6',
+          name: 'Cable Face Pull',
+          sets: [
+            { weight: 50, reps: 15 },
+            { weight: 60, reps: 13 },
+            { weight: 70, reps: 10 },
+          ],
+        },
+        {
+          id: 'pull_7',
+          name: 'Cable Bicep Curl',
+          sets: [
+            { weight: 40, reps: 12 },
+            { weight: 50, reps: 10 },
+            { weight: 50, reps: 11 },
+          ],
+        },
+      ],
     },
   },
   {
@@ -359,7 +416,72 @@ export const SEED_WORKOUT_SESSIONS: Array<{
         { name: 'Cable Lateral Raise', maxWeight: 10, prevMax: null },
         { name: 'Cable Triceps Pushdown', maxWeight: 50, prevMax: null },
       ],
-      exercises: [],
+      exercises: [
+        {
+          id: 'push_1',
+          name: 'Incline Smith Machine Bench Press',
+          sets: [
+            { weight: 0, reps: 12 },
+            { weight: 5, reps: 12 },
+            { weight: 10, reps: 10 },
+            { weight: 10, reps: 12 },
+          ],
+        },
+        {
+          id: 'push_2',
+          name: 'Flat Smith Machine Bench Press',
+          sets: [
+            { weight: 7.5, reps: 12 },
+            { weight: 10, reps: 12 },
+            { weight: 12.5, reps: 10 },
+          ],
+        },
+        {
+          id: 'push_3',
+          name: 'Low-to-High Cable Fly',
+          sets: [
+            { weight: 20, reps: 12 },
+            { weight: 20, reps: 12 },
+            { weight: 20, reps: 12 },
+          ],
+        },
+        {
+          id: 'push_4',
+          name: 'High-to-Low Cable Fly',
+          sets: [
+            { weight: 20, reps: 12 },
+            { weight: 30, reps: 12 },
+            { weight: 30, reps: 14 },
+          ],
+        },
+        {
+          id: 'push_6',
+          name: 'Pec Deck Machine Fly',
+          sets: [
+            { weight: 30, reps: 16 },
+            { weight: 35, reps: 15 },
+            { weight: 40, reps: 15 },
+          ],
+        },
+        {
+          id: 'push_7',
+          name: 'Cable Lateral Raise',
+          sets: [
+            { weight: 10, reps: 12 },
+            { weight: 10, reps: 15 },
+            { weight: 10, reps: 15 },
+          ],
+        },
+        {
+          id: 'push_8',
+          name: 'Cable Triceps Pushdown',
+          sets: [
+            { weight: 30, reps: 13 },
+            { weight: 40, reps: 15 },
+            { weight: 50, reps: 12 },
+          ],
+        },
+      ],
     },
   },
   {
@@ -514,22 +636,23 @@ export const SEED_PREVIOUS_LOGS: PreviousLogs = {
     { weight: 36, reps: 15 },
     { weight: 45, reps: 12 },
   ],
-  // Latest Pull with full sets (15 ธ.ค. 69 17:55 + pull_4 from 30 พ.ย. 69)
+  // Latest Pull with full sets (15 ธ.ค. 69 19:36 + pull_4 from 30 พ.ย. 69)
   pull_1: [
-    { weight: 50, reps: 13 },
-    { weight: 70, reps: 10 },
-    { weight: 80, reps: 10 },
-    { weight: 90, reps: 9 },
+    { weight: 60, reps: 15 },
+    { weight: 70, reps: 12 },
+    { weight: 80, reps: 11 },
+    { weight: 95, reps: 10 },
   ],
   pull_2: [
-    { weight: 12.5, reps: 10 },
-    { weight: 12.5, reps: 10 },
-    { weight: 12.5, reps: 10 },
+    { weight: 10, reps: 10 },
+    { weight: 12, reps: 12 },
+    { weight: 10, reps: 10 },
   ],
   pull_3: [
-    { weight: 40, reps: 13 },
-    { weight: 60, reps: 13 },
-    { weight: 70, reps: 13 },
+    { weight: 50, reps: 11 },
+    { weight: 65, reps: 13 },
+    { weight: 75, reps: 13 },
+    { weight: 90, reps: 12 },
   ],
   pull_4: [
     { weight: 2.5, reps: 12 },
@@ -542,14 +665,20 @@ export const SEED_PREVIOUS_LOGS: PreviousLogs = {
     { weight: 80, reps: 10 },
   ],
   pull_6: [
-    { weight: 30, reps: 15 },
-    { weight: 40, reps: 12 },
-    { weight: 40, reps: 13 },
+    { weight: 50, reps: 15 },
+    { weight: 60, reps: 13 },
+    { weight: 70, reps: 10 },
   ],
   pull_7: [
+    { weight: 40, reps: 12 },
+    { weight: 50, reps: 10 },
+    { weight: 50, reps: 11 },
+  ],
+  // Pec Deck from 2 ธ.ค. 69
+  push_6: [
+    { weight: 30, reps: 16 },
+    { weight: 35, reps: 15 },
     { weight: 40, reps: 15 },
-    { weight: 50, reps: 12 },
-    { weight: 50, reps: 15 },
   ],
 };
 
@@ -607,8 +736,8 @@ export const SEED_PERSONAL_RECORDS: SeedPersonalRecord[] = [
     name: 'Pec Deck Machine Fly',
     day: 'push',
     maxWeight: 40,
-    repsAtMax: 12,
-    est1RM: epley(40, 12),
+    repsAtMax: 15,
+    est1RM: epley(40, 15),
     date: T_2026_12_02_PUSH,
   },
   {
@@ -635,8 +764,8 @@ export const SEED_PERSONAL_RECORDS: SeedPersonalRecord[] = [
     name: 'Wide-Grip Lat Pulldown',
     day: 'pull',
     maxWeight: 95,
-    repsAtMax: 1,
-    est1RM: 117,
+    repsAtMax: 10,
+    est1RM: epley(95, 10),
     date: T_2026_12_15_PULL_LATE,
   },
   {
@@ -653,8 +782,8 @@ export const SEED_PERSONAL_RECORDS: SeedPersonalRecord[] = [
     name: 'Seated Cable Row',
     day: 'pull',
     maxWeight: 90,
-    repsAtMax: 1,
-    est1RM: 100.3,
+    repsAtMax: 12,
+    est1RM: epley(90, 12),
     date: T_2026_12_15_PULL_LATE,
   },
   {
@@ -680,8 +809,8 @@ export const SEED_PERSONAL_RECORDS: SeedPersonalRecord[] = [
     name: 'Cable Face Pull',
     day: 'pull',
     maxWeight: 70,
-    repsAtMax: 1,
-    est1RM: 70,
+    repsAtMax: 10,
+    est1RM: epley(70, 10),
     date: T_2026_12_15_PULL_LATE,
   },
   {

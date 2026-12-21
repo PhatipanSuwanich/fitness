@@ -20,7 +20,9 @@ import {
   type WorkoutSession,
   type WorkoutSessionRepository,
 } from '@/entities/workout';
+import { isSeedOwner } from '@/shared';
 import type { FinishWorkoutUseCase } from '../application/finishWorkoutUseCase';
+import { toggleSetDoneInLogs } from '../domain/activeLogMutations';
 
 export interface WorkoutRepositories {
   profileRepo: WorkoutProfileRepository;
@@ -126,9 +128,14 @@ export function useWorkoutState(
       (byDay) => {
         setCustomExercises(byDay);
         const nextMap = buildExercisesMap(byDay);
-        setActiveLogs((prevActive) =>
-          mergeActiveLogs(prevActive, latestRef.current.previousLogs, nextMap),
+        latestRef.current.exercisesByDay = nextMap;
+        const nextActive = mergeActiveLogs(
+          latestRef.current.activeLogs,
+          latestRef.current.previousLogs,
+          nextMap,
         );
+        latestRef.current.activeLogs = nextActive;
+        setActiveLogs(nextActive);
       },
       () => {},
     );
@@ -146,10 +153,15 @@ export function useWorkoutState(
         }
         if (!isLocalTypingRef.current) {
           const nextPrev = profile.previousLogs ?? {};
-          setPreviousLogs(nextPrev);
-          setActiveLogs(
-            mergeActiveLogs(profile.activeLogs, nextPrev, latestRef.current.exercisesByDay),
+          const nextActive = mergeActiveLogs(
+            profile.activeLogs,
+            nextPrev,
+            latestRef.current.exercisesByDay,
           );
+          latestRef.current.previousLogs = nextPrev;
+          latestRef.current.activeLogs = nextActive;
+          setPreviousLogs(nextPrev);
+          setActiveLogs(nextActive);
         }
       },
       () => {
@@ -184,138 +196,128 @@ export function useWorkoutState(
 
   const updateSetField = useCallback(
     (day: WorkoutDay, exId: string, idx: number, field: 'weight' | 'reps', value: string) => {
-      setActiveLogs((prev) => {
-        const currentSets = prev[day]?.[exId];
-        if (!currentSets?.[idx]) return prev;
-        const nextSets = currentSets.map((s, i) => (i === idx ? { ...s, [field]: value } : s));
-        const nextActive: ActiveLogs = {
-          ...prev,
-          [day]: { ...prev[day], [exId]: nextSets },
-        };
-        persistProfile(nextActive, latestRef.current.previousLogs, false);
-        return nextActive;
-      });
+      const prev = latestRef.current.activeLogs;
+      const currentSets = prev[day]?.[exId];
+      if (!currentSets?.[idx]) return;
+      const nextSets = currentSets.map((s, i) => (i === idx ? { ...s, [field]: value } : s));
+      const nextActive: ActiveLogs = {
+        ...prev,
+        [day]: { ...prev[day], [exId]: nextSets },
+      };
+      latestRef.current.activeLogs = nextActive;
+      setActiveLogs(nextActive);
+      persistProfile(nextActive, latestRef.current.previousLogs, false);
     },
     [persistProfile],
   );
 
   const stepWeight = useCallback(
     (day: WorkoutDay, exId: string, idx: number, delta: number) => {
-      setActiveLogs((prev) => {
-        const currentSets = prev[day]?.[exId];
-        if (!currentSets?.[idx]) return prev;
-        const currentW =
-          typeof currentSets[idx].weight === 'number'
-            ? currentSets[idx].weight
-            : parseFloat(currentSets[idx].weight) || 0;
-        const nextW = Math.max(0, Math.round((currentW + delta) * 10) / 10);
-        const nextSets = currentSets.map((s, i) => (i === idx ? { ...s, weight: nextW } : s));
-        const nextActive: ActiveLogs = {
-          ...prev,
-          [day]: { ...prev[day], [exId]: nextSets },
-        };
-        persistProfile(nextActive, latestRef.current.previousLogs, false);
-        return nextActive;
-      });
+      const prev = latestRef.current.activeLogs;
+      const currentSets = prev[day]?.[exId];
+      if (!currentSets?.[idx]) return;
+      const currentW =
+        typeof currentSets[idx].weight === 'number'
+          ? currentSets[idx].weight
+          : parseFloat(currentSets[idx].weight) || 0;
+      const nextW = Math.max(0, Math.round((currentW + delta) * 10) / 10);
+      const nextSets = currentSets.map((s, i) => (i === idx ? { ...s, weight: nextW } : s));
+      const nextActive: ActiveLogs = {
+        ...prev,
+        [day]: { ...prev[day], [exId]: nextSets },
+      };
+      latestRef.current.activeLogs = nextActive;
+      setActiveLogs(nextActive);
+      persistProfile(nextActive, latestRef.current.previousLogs, false);
     },
     [persistProfile],
   );
 
   const stepReps = useCallback(
     (day: WorkoutDay, exId: string, idx: number, delta: number) => {
-      setActiveLogs((prev) => {
-        const currentSets = prev[day]?.[exId];
-        if (!currentSets?.[idx]) return prev;
-        const currentR =
-          typeof currentSets[idx].reps === 'number'
-            ? currentSets[idx].reps
-            : parseInt(currentSets[idx].reps, 10) || 0;
-        const nextR = Math.max(0, currentR + delta);
-        const nextSets = currentSets.map((s, i) => (i === idx ? { ...s, reps: nextR } : s));
-        const nextActive: ActiveLogs = {
-          ...prev,
-          [day]: { ...prev[day], [exId]: nextSets },
-        };
-        persistProfile(nextActive, latestRef.current.previousLogs, false);
-        return nextActive;
-      });
+      const prev = latestRef.current.activeLogs;
+      const currentSets = prev[day]?.[exId];
+      if (!currentSets?.[idx]) return;
+      const currentR =
+        typeof currentSets[idx].reps === 'number'
+          ? currentSets[idx].reps
+          : parseInt(currentSets[idx].reps, 10) || 0;
+      const nextR = Math.max(0, currentR + delta);
+      const nextSets = currentSets.map((s, i) => (i === idx ? { ...s, reps: nextR } : s));
+      const nextActive: ActiveLogs = {
+        ...prev,
+        [day]: { ...prev[day], [exId]: nextSets },
+      };
+      latestRef.current.activeLogs = nextActive;
+      setActiveLogs(nextActive);
+      persistProfile(nextActive, latestRef.current.previousLogs, false);
     },
     [persistProfile],
   );
 
   const toggleSetDone = useCallback(
     (day: WorkoutDay, exId: string, idx: number): boolean => {
-      let becameDone = false;
-      setActiveLogs((prev) => {
-        const currentSets = prev[day]?.[exId];
-        if (!currentSets?.[idx]) return prev;
-        becameDone = !currentSets[idx].done;
-        const nextSets = currentSets.map((s, i) =>
-          i === idx ? { ...s, done: becameDone } : s,
-        );
-        const nextActive: ActiveLogs = {
-          ...prev,
-          [day]: { ...prev[day], [exId]: nextSets },
-        };
-        persistProfile(nextActive, latestRef.current.previousLogs, true);
-        return nextActive;
-      });
-      return becameDone;
+      const result = toggleSetDoneInLogs(latestRef.current.activeLogs, day, exId, idx);
+      if (!result) return false;
+      latestRef.current.activeLogs = result.nextActiveLogs;
+      setActiveLogs(result.nextActiveLogs);
+      persistProfile(result.nextActiveLogs, latestRef.current.previousLogs, true);
+      return result.becameDone;
     },
     [persistProfile],
   );
 
   const addSet = useCallback(
     (day: WorkoutDay, ex: Exercise) => {
-      setActiveLogs((prev) => {
-        const currentSets = prev[day]?.[ex.id] ?? [];
-        const last = currentSets[currentSets.length - 1] ?? {
-          weight: '',
-          reps: ex.defaultReps || 10,
-        };
-        const nextSets = [
-          ...currentSets,
-          { weight: last.weight, reps: last.reps, done: false },
-        ];
-        const nextActive: ActiveLogs = {
-          ...prev,
-          [day]: { ...prev[day], [ex.id]: nextSets },
-        };
-        persistProfile(nextActive, latestRef.current.previousLogs, true);
-        return nextActive;
-      });
+      const prev = latestRef.current.activeLogs;
+      const currentSets = prev[day]?.[ex.id] ?? [];
+      const last = currentSets[currentSets.length - 1] ?? {
+        weight: '',
+        reps: ex.defaultReps || 10,
+      };
+      const nextSets = [
+        ...currentSets,
+        { weight: last.weight, reps: last.reps, done: false },
+      ];
+      const nextActive: ActiveLogs = {
+        ...prev,
+        [day]: { ...prev[day], [ex.id]: nextSets },
+      };
+      latestRef.current.activeLogs = nextActive;
+      setActiveLogs(nextActive);
+      persistProfile(nextActive, latestRef.current.previousLogs, true);
     },
     [persistProfile],
   );
 
   const removeSet = useCallback(
     (day: WorkoutDay, exId: string, idx: number) => {
-      setActiveLogs((prev) => {
-        const currentSets = prev[day]?.[exId];
-        if (!currentSets || currentSets.length <= 1) return prev;
-        const nextSets = currentSets.filter((_, i) => i !== idx);
-        const nextActive: ActiveLogs = {
-          ...prev,
-          [day]: { ...prev[day], [exId]: nextSets },
-        };
-        persistProfile(nextActive, latestRef.current.previousLogs, true);
-        return nextActive;
-      });
+      const prev = latestRef.current.activeLogs;
+      const currentSets = prev[day]?.[exId];
+      if (!currentSets || currentSets.length <= 1) return;
+      const nextSets = currentSets.filter((_, i) => i !== idx);
+      const nextActive: ActiveLogs = {
+        ...prev,
+        [day]: { ...prev[day], [exId]: nextSets },
+      };
+      latestRef.current.activeLogs = nextActive;
+      setActiveLogs(nextActive);
+      persistProfile(nextActive, latestRef.current.previousLogs, true);
     },
     [persistProfile],
   );
 
   const clearDayChecks = useCallback(
     (day: WorkoutDay) => {
-      setActiveLogs((prev) => {
-        const dayMap = { ...prev[day] };
-        Object.keys(dayMap).forEach((exId) => {
-          dayMap[exId] = dayMap[exId].map((s) => ({ ...s, done: false }));
-        });
-        const nextActive: ActiveLogs = { ...prev, [day]: dayMap };
-        persistProfile(nextActive, latestRef.current.previousLogs, true);
-        return nextActive;
+      const prev = latestRef.current.activeLogs;
+      const dayMap = { ...prev[day] };
+      Object.keys(dayMap).forEach((exId) => {
+        dayMap[exId] = dayMap[exId].map((s) => ({ ...s, done: false }));
       });
+      const nextActive: ActiveLogs = { ...prev, [day]: dayMap };
+      latestRef.current.activeLogs = nextActive;
+      setActiveLogs(nextActive);
+      persistProfile(nextActive, latestRef.current.previousLogs, true);
     },
     [persistProfile],
   );
@@ -324,22 +326,22 @@ export function useWorkoutState(
     async (exercise: Exercise) => {
       if (!uid) return;
       await repos.customExerciseRepo.save(uid, exercise);
-      setActiveLogs((prev) => {
-        const day = exercise.day ?? 'push';
-        const nextActive: ActiveLogs = {
-          ...prev,
-          [day]: {
-            ...prev[day],
-            [exercise.id]: Array.from({ length: exercise.defaultSets }, () => ({
-              weight: '',
-              reps: exercise.defaultReps || 10,
-              done: false,
-            })),
-          },
-        };
-        persistProfile(nextActive, latestRef.current.previousLogs, true);
-        return nextActive;
-      });
+      const prev = latestRef.current.activeLogs;
+      const day = exercise.day ?? 'push';
+      const nextActive: ActiveLogs = {
+        ...prev,
+        [day]: {
+          ...prev[day],
+          [exercise.id]: Array.from({ length: exercise.defaultSets }, () => ({
+            weight: '',
+            reps: exercise.defaultReps || 10,
+            done: false,
+          })),
+        },
+      };
+      latestRef.current.activeLogs = nextActive;
+      setActiveLogs(nextActive);
+      persistProfile(nextActive, latestRef.current.previousLogs, true);
     },
     [uid, repos.customExerciseRepo, persistProfile],
   );
@@ -348,13 +350,13 @@ export function useWorkoutState(
     async (day: WorkoutDay, exId: string) => {
       if (!uid) return;
       await repos.customExerciseRepo.delete(uid, exId);
-      setActiveLogs((prev) => {
-        const nextDay = { ...prev[day] };
-        delete nextDay[exId];
-        const nextActive: ActiveLogs = { ...prev, [day]: nextDay };
-        persistProfile(nextActive, latestRef.current.previousLogs, true);
-        return nextActive;
-      });
+      const prev = latestRef.current.activeLogs;
+      const nextDay = { ...prev[day] };
+      delete nextDay[exId];
+      const nextActive: ActiveLogs = { ...prev, [day]: nextDay };
+      latestRef.current.activeLogs = nextActive;
+      setActiveLogs(nextActive);
+      persistProfile(nextActive, latestRef.current.previousLogs, true);
     },
     [uid, repos.customExerciseRepo, persistProfile],
   );
@@ -381,6 +383,9 @@ export function useWorkoutState(
       });
 
       if (result) {
+        latestRef.current.activeLogs = result.nextActiveLogs;
+        latestRef.current.previousLogs = result.nextPreviousLogs;
+        latestRef.current.prs = result.nextPRs;
         setActiveLogs(result.nextActiveLogs);
         setPreviousLogs(result.nextPreviousLogs);
         setPrs(result.nextPRs);
@@ -391,13 +396,26 @@ export function useWorkoutState(
     [uid, repos.finishWorkoutUseCase],
   );
 
+  const canUseSeed = isSeedOwner(uid);
+
   const importSeedHistory = useCallback(async (): Promise<number> => {
-    if (!uid) return 0;
+    if (!uid || !canUseSeed) return 0;
 
-    const existingIds = new Set(latestRef.current.history.map((s) => s.docId).filter(Boolean));
-    const missingSessions = SEED_WORKOUT_SESSIONS.filter((item) => !existingIds.has(item.id));
+    const existingById = new Map(
+      latestRef.current.history.filter((s) => s.docId).map((s) => [s.docId!, s]),
+    );
+    const sessionsToSync = SEED_WORKOUT_SESSIONS.filter((item) => {
+      const existing = existingById.get(item.id);
+      if (!existing) return true;
+      // Backfill previously seeded sessions that had empty exercise details
+      return (existing.exercises?.length ?? 0) === 0 && item.session.exercises.length > 0;
+    });
 
-    for (const item of missingSessions) {
+    for (const item of sessionsToSync) {
+      if (existingById.has(item.id)) {
+        // firestore.rules disallows update on workoutSessions, so delete + create cleanly
+        await repos.sessionRepo.delete(uid, item.id);
+      }
       await repos.sessionRepo.setWithId(uid, item.id, item.session);
     }
 
@@ -434,6 +452,8 @@ export function useWorkoutState(
         nextPrev,
         latestRef.current.exercisesByDay,
       );
+      latestRef.current.previousLogs = nextPrev;
+      latestRef.current.activeLogs = nextActive;
       setPreviousLogs(nextPrev);
       setActiveLogs(nextActive);
       await repos.profileRepo.save(uid, {
@@ -443,22 +463,33 @@ export function useWorkoutState(
       });
     }
 
-    return missingSessions.length;
-  }, [uid, repos]);
+    return sessionsToSync.length;
+  }, [uid, canUseSeed, repos]);
 
   useEffect(() => {
-    if (!uid || !historyLoaded) return;
+    if (!uid || !historyLoaded || !canUseSeed) return;
     if (didAutoSeedRef.current === uid) return;
     didAutoSeedRef.current = uid;
-    if (history.length === 0) {
+    const hasEmptySeedSession = history.some((s) => {
+      const seed = SEED_WORKOUT_SESSIONS.find((item) => item.id === s.docId);
+      return seed && (s.exercises?.length ?? 0) === 0 && seed.session.exercises.length > 0;
+    });
+    if (history.length === 0 || hasEmptySeedSession) {
       void importSeedHistory();
     }
-  }, [uid, historyLoaded, history.length, importSeedHistory]);
+  }, [uid, historyLoaded, canUseSeed, history, importSeedHistory]);
 
   const hasMissingSeedSessions = useMemo(() => {
-    const existingIds = new Set(history.map((s) => s.docId).filter(Boolean));
-    return SEED_WORKOUT_SESSIONS.some((item) => !existingIds.has(item.id));
-  }, [history]);
+    if (!canUseSeed) return false;
+    const existingById = new Map(
+      history.filter((s) => s.docId).map((s) => [s.docId!, s]),
+    );
+    return SEED_WORKOUT_SESSIONS.some((item) => {
+      const existing = existingById.get(item.id);
+      if (!existing) return true;
+      return (existing.exercises?.length ?? 0) === 0 && item.session.exercises.length > 0;
+    });
+  }, [canUseSeed, history]);
 
   return {
     exercisesByDay,

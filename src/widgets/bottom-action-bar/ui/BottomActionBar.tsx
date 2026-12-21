@@ -23,7 +23,7 @@ export function BottomActionBar({
       : 0;
 
   return (
-    <div className="fixed bottom-0 inset-x-0 z-30 bg-gradient-to-t from-[#070d19] via-[#070d19]/95 to-transparent pt-5 pb-3.5 px-3.5 pointer-events-none">
+    <div className="fixed bottom-0 inset-x-0 z-30 safe-bottom bg-gradient-to-t from-[#070d19] via-[#070d19]/95 to-transparent pt-5 px-3.5 pointer-events-none">
       <div className="max-w-xl mx-auto flex items-center gap-2.5 pointer-events-auto">
         <button
           type="button"

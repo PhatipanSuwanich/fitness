@@ -11,6 +11,7 @@ import { computeDailyStats } from '@/entities/workout';
 import { LoginScreen, useAuthSync, type AuthRepository } from '@/features/auth-sync';
 import { HistoryDashboard } from '@/features/history-analytics';
 import { CinemaModal, type AnimSpeed } from '@/features/kinematic-animation';
+import { IosInstallModal, usePwaInstall } from '@/features/pwa-install';
 import { RestTimerModal, useRestTimer } from '@/features/rest-timer';
 import { useStopwatch } from '@/features/session-stopwatch';
 import {
@@ -100,6 +101,7 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
   const workout = useWorkoutState(uid, isCloudMode, workoutRepos, updateSync);
   const stopwatch = useStopwatch();
   const rest = useRestTimer();
+  const pwa = usePwaInstall();
 
   useEffect(() => {
     document.body.setAttribute('data-theme', currentTab);
@@ -131,6 +133,16 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
     });
   };
 
+  const handleStartRestTimer = (sec: number, label: string) => {
+    stopwatch.autoStartIfIdle();
+    rest.startRestTimer(sec, label);
+  };
+
+  const handleOpenRestQuick = () => {
+    stopwatch.autoStartIfIdle();
+    rest.openRestTimerQuick();
+  };
+
   const handleToggleSetDone = (ex: Exercise, idx: number) => {
     const becameDone = workout.toggleSetDone(activeDay, ex.id, idx);
     if (becameDone) {
@@ -153,9 +165,13 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
   };
 
   const handleToggleRoutineStep = (stepId: string) => {
+    const willBeDone = !completedRoutines[stepId];
+    if (willBeDone) {
+      stopwatch.autoStartIfIdle();
+    }
     setCompletedRoutines((prev) => ({
       ...prev,
-      [stepId]: !prev[stepId],
+      [stepId]: willBeDone,
     }));
   };
 
@@ -286,6 +302,7 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
         onSelectTab={handleSelectTab}
         onToggleStopwatch={stopwatch.toggleStopwatch}
         onRequestResetStopwatch={handleRequestResetStopwatch}
+        onRequestInstall={pwa.canInstall ? () => void pwa.openInstall() : undefined}
         onRequestSignOut={isCloudMode ? handleRequestSignOut : undefined}
       />
 
@@ -308,7 +325,7 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
               completedIds={completedRoutines}
               defaultOpen={false}
               onToggleStep={handleToggleRoutineStep}
-              onStartTimer={(sec, label) => rest.startRestTimer(sec, label)}
+              onStartTimer={handleStartRestTimer}
             />
 
             <div className="space-y-4">
@@ -338,7 +355,7 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
                         showVectors,
                       })
                     }
-                    onStartRest={(sec, name) => rest.startRestTimer(sec, name)}
+                    onStartRest={handleStartRestTimer}
                     onRequestDeleteCustom={
                       ex.isCustom ? () => handleRequestDeleteCustom(ex) : undefined
                     }
@@ -369,7 +386,7 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
               completedIds={completedRoutines}
               defaultOpen={false}
               onToggleStep={handleToggleRoutineStep}
-              onStartTimer={(sec, label) => rest.startRestTimer(sec, label)}
+              onStartTimer={handleStartRestTimer}
             />
 
             <div className="flex items-center gap-2.5 pt-1">
@@ -414,7 +431,7 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
       <BottomActionBar
         visible={currentTab !== 'history'}
         restTimer={rest.restTimer}
-        onOpenRestQuick={rest.openRestTimerQuick}
+        onOpenRestQuick={handleOpenRestQuick}
         onFinishWorkout={() => void handleFinishWorkout()}
       />
 
@@ -467,6 +484,8 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
         onConfirm={confirmState.onConfirm}
         onCancel={() => setConfirmState((prev) => ({ ...prev, open: false }))}
       />
+
+      <IosInstallModal open={pwa.showIosGuide} onClose={pwa.closeIosGuide} />
 
       <ToastContainer />
     </>

@@ -297,3 +297,11 @@
     opacity: 1 !important;
   }
 }
+
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+.safe-bottom {
+  padding-bottom: calc(0.875rem + env(safe-area-inset-bottom));
+}
