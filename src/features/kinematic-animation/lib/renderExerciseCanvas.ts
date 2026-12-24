@@ -281,6 +281,75 @@ export function renderExerciseCanvas(
       break;
     }
 
+    case 'machine_shoulder_press': {
+      const cx = 180;
+      // Machine vertical frame & backrest
+      ctx.fillStyle = '#1e293b';
+      roundRectPath(ctx, cx - 22, 62, 44, 72, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#334155';
+      roundRectPath(ctx, cx - 28, 134, 56, 10, 4);
+      ctx.fill();
+      ctx.fillRect(cx - 5, 144, 10, 31);
+
+      // Seated legs
+      drawLimb(ctx, cx - 10, 134, cx - 18, 154, 8, 6.5, '#94a3b8', '#475569');
+      drawLimb(ctx, cx - 18, 154, cx - 20, 173, 6.5, 5, '#94a3b8', '#475569');
+      drawLimb(ctx, cx + 10, 134, cx + 18, 154, 8, 6.5, '#94a3b8', '#475569');
+      drawLimb(ctx, cx + 18, 154, cx + 20, 173, 6.5, 5, '#94a3b8', '#475569');
+
+      // Torso & head
+      drawFrontTorso(ctx, cx, 82, 132, 22, 13);
+      drawHead(ctx, cx, 62, 10, 0);
+
+      // Machine lever arms moving vertically along converging arc
+      const handLX = lerp(cx - 46, cx - 26, p);
+      const handRX = lerp(cx + 46, cx + 26, p);
+      const handY = lerp(74, 24, p);
+      const pivLX = cx - 64;
+      const pivRX = cx + 64;
+      const pivY = 86;
+
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pivLX, 174);
+      ctx.lineTo(pivLX, pivY);
+      ctx.lineTo(handLX, handY);
+      ctx.moveTo(pivRX, 174);
+      ctx.lineTo(pivRX, pivY);
+      ctx.lineTo(handRX, handY);
+      ctx.stroke();
+      drawJointCap(ctx, pivLX, pivY, 5.5, '#64748b');
+      drawJointCap(ctx, pivRX, pivY, 5.5, '#64748b');
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, cx - 22, 81, 13, 11, 0, accentColor, squeeze);
+        drawMuscleGlow(ctx, cx + 22, 81, 13, 11, 0, accentColor, squeeze);
+      }
+
+      const ikL = solveIK2Bone(cx - 21, 84, handLX, handY, 31, 31, -1);
+      const ikR = solveIK2Bone(cx + 21, 84, handRX, handY, 31, 31, 1);
+      drawLimb(ctx, cx - 21, 84, ikL.jx, ikL.jy, 6.8, 5.4);
+      drawLimb(ctx, ikL.jx, ikL.jy, handLX, handY, 5.4, 4.4);
+      drawLimb(ctx, cx + 21, 84, ikR.jx, ikR.jy, 6.8, 5.4);
+      drawLimb(ctx, ikR.jx, ikR.jy, handRX, handY, 5.4, 4.4);
+      drawJointCap(ctx, ikL.jx, ikL.jy, 4.5);
+      drawJointCap(ctx, ikR.jx, ikR.jy, 4.5);
+      drawJointCap(ctx, handLX, handY, 5.2, accentColor);
+      drawJointCap(ctx, handRX, handY, 5.2, accentColor);
+
+      if (showVectors) {
+        drawForceVector(ctx, cx - 52, 72, cx - 38, 26, accentColor, timeSec);
+        drawForceVector(ctx, cx + 52, 72, cx + 38, 26, accentColor, timeSec);
+      }
+      break;
+    }
+
     case 'triceps_pushdown': {
       const hipX = 216, hipY = 110, shX = 210, shY = 66;
       drawLimb(ctx, hipX, hipY, hipX - 4, 143, 8.5, 6.5);
@@ -298,6 +367,36 @@ export function renderExerciseCanvas(
       drawJointCap(ctx, elX, elY, 5, '#e2e8f0');
       drawJointCap(ctx, handX, handY, 4.5, accentColor);
       if (showVectors) drawForceVector(ctx, 162, 86, 176, 134, accentColor, timeSec);
+      break;
+    }
+
+    case 'overhead_cable_triceps': {
+      const hipX = 194, hipY = 116, shX = 210, shY = 76;
+      // Staggered stance facing right (away from cable tower)
+      drawLimb(ctx, hipX, hipY, 178, 144, 8.5, 6.5, '#64748b', '#334155');
+      drawLimb(ctx, 178, 144, 166, 173, 6.5, 4.8, '#64748b', '#334155');
+      drawLimb(ctx, hipX, hipY, 212, 144, 8.5, 6.8);
+      drawLimb(ctx, 212, 144, 218, 173, 6.8, 5);
+      drawSideTorso(ctx, hipX, hipY, shX, shY, 1.0);
+      drawHead(ctx, shX + 8, 60, 10, 1);
+
+      // Fixed overhead elbow; forearm extends from behind head to overhead forward
+      const elX = 220, elY = 46;
+      const foreAng = lerp(2.82, 5.82, p);
+      const handX = elX + Math.cos(foreAng) * 30;
+      const handY = elY + Math.sin(foreAng) * 30;
+
+      drawCableTower(ctx, 96, 114, handX, handY, accentColor, p);
+      if (showVectors) {
+        drawMuscleGlow(ctx, 211, 60, 8, 15, 0.32, accentColor, 0.25 + squeeze * 0.75);
+      }
+      drawLimb(ctx, shX, shY, elX, elY, 7, 5.5);
+      drawLimb(ctx, elX, elY, handX, handY, 5.5, 4.4);
+      drawJointCap(ctx, shX, shY, 6);
+      drawJointCap(ctx, elX, elY, 5, '#e2e8f0');
+      drawJointCap(ctx, handX, handY, 4.8, accentColor);
+
+      if (showVectors) drawForceVector(ctx, 214, 22, 260, 26, accentColor, timeSec);
       break;
     }
 
@@ -392,6 +491,39 @@ export function renderExerciseCanvas(
       break;
     }
 
+    case 'single_arm_cable_row': {
+      const hipX = 226, hipY = 108, shX = 204, shY = 72;
+      // Athletic staggered stance facing left toward cable tower
+      drawLimb(ctx, hipX, hipY, 244, 142, 8.5, 6.5, '#64748b', '#334155');
+      drawLimb(ctx, 244, 142, 252, 173, 6.5, 4.8, '#64748b', '#334155');
+      drawLimb(ctx, hipX, hipY, 208, 140, 8.8, 6.8);
+      drawLimb(ctx, 208, 140, 204, 173, 6.8, 5);
+
+      // Non-working far arm resting on hip to emphasize unilateral pull
+      drawLimb(ctx, shX + 3, shY + 2, 224, 94, 5.5, 4.2, '#64748b', '#334155');
+
+      drawSideTorso(ctx, hipX, hipY, shX, shY, 1.0);
+      drawHead(ctx, shX - 9, 54, 10, -1);
+
+      const handX = lerp(142, 214, p);
+      const handY = lerp(80, 106, p);
+      drawCableTower(ctx, 74, 70, handX, handY, accentColor, p);
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, 218, 92, 12, 17, -0.35, accentColor, squeeze);
+      }
+
+      const ik = solveIK2Bone(shX, shY, handX, handY, 33, 33, -1);
+      drawLimb(ctx, shX, shY, ik.jx, ik.jy, 6.8, 5.4);
+      drawLimb(ctx, ik.jx, ik.jy, handX, handY, 5.4, 4.4);
+      drawJointCap(ctx, shX, shY, 6);
+      drawJointCap(ctx, ik.jx, ik.jy, 4.6);
+      drawJointCap(ctx, handX, handY, 4.8, accentColor);
+
+      if (showVectors) drawForceVector(ctx, 144, 96, 198, 114, accentColor, timeSec);
+      break;
+    }
+
     case 'smith_reverse_row': {
       const hipX = 216, hipY = 106;
       drawLimb(ctx, hipX, hipY, 206, 140, 9, 7);
@@ -446,6 +578,70 @@ export function renderExerciseCanvas(
       drawLimb(ctx, ik.jx, ik.jy, handX, handY, 5.4, 4.4);
       drawJointCap(ctx, handX, handY, 4.5, accentColor);
       if (showVectors) drawForceVector(ctx, 152, 40, 198, 36, accentColor, timeSec);
+      break;
+    }
+
+    case 'machine_preacher_curl': {
+      // Machine base frame, seat & angled preacher arm pad
+      ctx.fillStyle = '#334155';
+      roundRectPath(ctx, 118, 134, 48, 10, 4);
+      ctx.fill();
+      ctx.fillRect(138, 144, 9, 31);
+      ctx.fillRect(202, 116, 10, 59);
+      ctx.fillRect(138, 166, 74, 8);
+
+      // Angled preacher pad cushion
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 11;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(190, 90);
+      ctx.lineTo(222, 118);
+      ctx.stroke();
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(192, 87);
+      ctx.lineTo(224, 115);
+      ctx.stroke();
+
+      // Seated athlete leaning slightly onto preacher pad
+      const hipX = 144;
+      const hipY = 128;
+      const shX = 188;
+      const shY = 82;
+      drawLimb(ctx, hipX, hipY, 178, 136, 8.8, 6.8, '#94a3b8', '#475569');
+      drawLimb(ctx, 178, 136, 182, 172, 6.8, 5, '#94a3b8', '#475569');
+      drawSideTorso(ctx, hipX, hipY, shX, shY, 1.0);
+      drawHead(ctx, 200, 62, 10, 1);
+
+      // Fixed elbow anchored on preacher pad; forearm curls machine handle
+      const elX = 218;
+      const elY = 108;
+      const curlAng = lerp(0.62, -1.68, p);
+      const handX = elX + Math.cos(curlAng) * 34;
+      const handY = elY + Math.sin(curlAng) * 34;
+
+      // Machine lever arm
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(elX, elY + 6);
+      ctx.lineTo(handX, handY);
+      ctx.stroke();
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, 205, 92, 15, 9, 0.72, accentColor, squeeze);
+      }
+
+      drawLimb(ctx, shX, shY, elX, elY, 7, 5.5);
+      drawLimb(ctx, elX, elY, handX, handY, 5.5, 4.4);
+      drawJointCap(ctx, shX, shY, 6);
+      drawJointCap(ctx, elX, elY, 5.2, '#e2e8f0');
+      drawJointCap(ctx, handX, handY, 5.2, accentColor);
+
+      if (showVectors) drawForceVector(ctx, 256, 122, 238, 72, accentColor, timeSec);
       break;
     }
 
@@ -683,6 +879,825 @@ export function renderExerciseCanvas(
       drawJointCap(ctx, shX, shY, 6);
 
       if (showVectors) drawForceVector(ctx, 232, 136, 250, 84, accentColor, timeSec);
+      break;
+    }
+
+    case 'warmup_arm_circles': {
+      const cx = 180;
+      const orbitAng = tempo.u * Math.PI * 2;
+      drawLimb(ctx, cx - 9, 112, cx - 13, 144, 8, 6.5);
+      drawLimb(ctx, cx - 13, 144, cx - 14, 173, 6.5, 5);
+      drawLimb(ctx, cx + 9, 112, cx + 13, 144, 8, 6.5);
+      drawLimb(ctx, cx + 13, 144, cx + 14, 173, 6.5, 5);
+      drawFrontTorso(ctx, cx, 66, 114, 21, 13);
+      drawHead(ctx, cx, 46, 10, 0);
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, cx - 21, 68, 13, 12, 0, accentColor, 0.45 + squeeze * 0.45);
+        drawMuscleGlow(ctx, cx + 21, 68, 13, 12, 0, accentColor, 0.45 + squeeze * 0.45);
+        ctx.save();
+        ctx.strokeStyle = accentColor;
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 4]);
+        ctx.lineDashOffset = -timeSec * 24;
+        ctx.beginPath();
+        ctx.ellipse(cx - 64, 68, 14, 26, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(cx + 64, 68, 14, 26, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const handLX = cx - 64 + Math.cos(orbitAng) * 14;
+      const handLY = 68 + Math.sin(orbitAng) * 26;
+      const handRX = cx + 64 - Math.cos(orbitAng) * 14;
+      const handRY = 68 + Math.sin(orbitAng) * 26;
+      const elbowLX = lerp(cx - 21, handLX, 0.52);
+      const elbowLY = lerp(68, handLY, 0.52) + 3;
+      const elbowRX = lerp(cx + 21, handRX, 0.52);
+      const elbowRY = lerp(68, handRY, 0.52) + 3;
+
+      drawLimb(ctx, cx - 21, 68, elbowLX, elbowLY, 6.5, 5.2);
+      drawLimb(ctx, elbowLX, elbowLY, handLX, handLY, 5.2, 4.2);
+      drawLimb(ctx, cx + 21, 68, elbowRX, elbowRY, 6.5, 5.2);
+      drawLimb(ctx, elbowRX, elbowRY, handRX, handRY, 5.2, 4.2);
+      drawJointCap(ctx, cx - 21, 68, 6);
+      drawJointCap(ctx, cx + 21, 68, 6);
+      drawJointCap(ctx, handLX, handLY, 4.5, accentColor);
+      drawJointCap(ctx, handRX, handRY, 4.5, accentColor);
+      break;
+    }
+
+    case 'warmup_external_rotation': {
+      const cx = 196;
+      drawLimb(ctx, cx - 9, 112, cx - 12, 144, 8, 6.5);
+      drawLimb(ctx, cx - 12, 144, cx - 13, 173, 6.5, 5);
+      drawLimb(ctx, cx + 9, 112, cx + 12, 144, 8, 6.5);
+      drawLimb(ctx, cx + 12, 144, cx + 13, 173, 6.5, 5);
+      drawFrontTorso(ctx, cx, 64, 112, 21, 13);
+      drawHead(ctx, cx, 44, 10, 0);
+      // Resting left arm
+      drawLimb(ctx, cx - 21, 68, cx - 26, 98, 6, 4.8, '#64748b', '#334155');
+      drawLimb(ctx, cx - 26, 98, cx - 22, 122, 4.8, 4, '#64748b', '#334155');
+
+      const shX = cx + 21;
+      const shY = 66;
+      const elX = cx + 24;
+      const elY = 98;
+      const handX = lerp(cx - 2, cx + 56, p);
+      const handY = lerp(99, 95, p);
+
+      drawCableTower(ctx, 76, 98, handX, handY, accentColor, p);
+      if (showVectors) drawMuscleGlow(ctx, shX, shY + 2, 14, 12, 0, accentColor, squeeze);
+
+      drawLimb(ctx, shX, shY, elX, elY, 6.8, 5.4);
+      drawLimb(ctx, elX, elY, handX, handY, 5.4, 4.4);
+      drawJointCap(ctx, shX, shY, 6);
+      drawJointCap(ctx, elX, elY, 5, '#e2e8f0');
+      drawJointCap(ctx, handX, handY, 4.8, accentColor);
+
+      if (showVectors) drawForceVector(ctx, cx + 10, 82, cx + 56, 82, accentColor, timeSec);
+      break;
+    }
+
+    case 'warmup_scapular_pushup': {
+      const handX = 236;
+      const handY = 170;
+      const footX = 88;
+      const footY = 170;
+      // Scapular retraction (sink down) -> protraction (push upper back up) with locked straight arms
+      const protract = lerp(9, -7, p);
+      const shX = 230;
+      const shY = 104 + protract;
+      const hipX = 160;
+      const hipY = 136 + protract * 0.45;
+
+      // Legs straight in plank
+      drawLimb(ctx, hipX, hipY, 124, 154, 8.5, 6.8);
+      drawLimb(ctx, 124, 154, footX, footY, 6.8, 4.8);
+      drawSideTorso(ctx, hipX, hipY, shX, shY, 1.0);
+      drawHead(ctx, shX + 18, shY - 8, 9.5, 1);
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, shX - 8, shY - 6, 16, 10, -0.45, accentColor, squeeze);
+      }
+
+      // Locked straight arms
+      const elX = lerp(shX, handX, 0.5);
+      const elY = lerp(shY, handY, 0.5);
+      drawLimb(ctx, shX, shY, elX, elY, 6.8, 5.4);
+      drawLimb(ctx, elX, elY, handX, handY, 5.4, 4.4);
+      drawJointCap(ctx, shX, shY, 6);
+      drawJointCap(ctx, handX, handY, 4.8, accentColor);
+
+      if (showVectors) drawForceVector(ctx, 266, 118, 266, 84, accentColor, timeSec);
+      break;
+    }
+
+    case 'warmup_cat_cow': {
+      const kneeX = 128;
+      const kneeY = 170;
+      const hipX = 130;
+      const hipY = 118;
+      const handX = 228;
+      const handY = 170;
+      const shX = 226;
+      const shY = 114;
+
+      // Shins & thighs
+      drawLimb(ctx, kneeX, kneeY, 92, 171, 6.5, 4.8, '#94a3b8', '#475569');
+      drawLimb(ctx, hipX, hipY, kneeX, kneeY, 9, 7);
+      // Straight support arms
+      drawLimb(ctx, shX, shY, handX, handY, 6.8, 4.8);
+      drawJointCap(ctx, handX, handY, 4.5, '#94a3b8');
+
+      // Animated curved spine: Cow (arched down at p=0) -> Cat (rounded high at p=1)
+      const midY = lerp(136, 84, p);
+      if (showVectors) {
+        drawMuscleGlow(ctx, 178, lerp(124, 96, p), 24, 12, 0, accentColor, 0.35 + squeeze * 0.65);
+      }
+
+      ctx.save();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 17;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY);
+      ctx.quadraticCurveTo(178, midY, shX, shY);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 2.4;
+      ctx.globalAlpha = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY - 7);
+      ctx.quadraticCurveTo(178, midY - 7, shX, shY - 7);
+      ctx.stroke();
+      ctx.restore();
+
+      drawJointCap(ctx, hipX, hipY, 7, '#94a3b8');
+      drawJointCap(ctx, shX, shY, 6.5, '#e2e8f0');
+      drawHead(ctx, lerp(246, 240, p), lerp(100, 126, p), 10, 1);
+
+      if (showVectors) drawForceVector(ctx, 178, 126, 178, 76, accentColor, timeSec);
+      break;
+    }
+
+    case 'warmup_band_pull_apart': {
+      const cx = 180;
+      drawLimb(ctx, cx - 9, 112, cx - 13, 144, 8, 6.5);
+      drawLimb(ctx, cx - 13, 144, cx - 14, 173, 6.5, 5);
+      drawLimb(ctx, cx + 9, 112, cx + 13, 144, 8, 6.5);
+      drawLimb(ctx, cx + 13, 144, cx + 14, 173, 6.5, 5);
+      drawFrontTorso(ctx, cx, 66, 114, 21, 13);
+      drawHead(ctx, cx, 46, 10, 0);
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, cx - 22, 68, 13, 11, 0, accentColor, squeeze);
+        drawMuscleGlow(ctx, cx + 22, 68, 13, 11, 0, accentColor, squeeze);
+      }
+
+      const handLX = lerp(cx - 22, cx - 72, p);
+      const handRX = lerp(cx + 22, cx + 72, p);
+      const handY = lerp(78, 68, p);
+      const elbowLX = lerp(cx - 21, handLX, 0.52);
+      const elbowRX = lerp(cx + 21, handRX, 0.52);
+      const elbowY = lerp(74, 68, p);
+
+      drawLimb(ctx, cx - 21, 68, elbowLX, elbowY, 6.5, 5.2);
+      drawLimb(ctx, elbowLX, elbowY, handLX, handY, 5.2, 4.2);
+      drawLimb(ctx, cx + 21, 68, elbowRX, elbowY, 6.5, 5.2);
+      drawLimb(ctx, elbowRX, elbowY, handRX, handY, 5.2, 4.2);
+
+      // Resistance band stretching across chest
+      ctx.save();
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = lerp(4, 2.4, p);
+      ctx.shadowColor = accentColor;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(handLX, handY);
+      ctx.lineTo(handRX, handY);
+      ctx.stroke();
+      ctx.restore();
+
+      drawJointCap(ctx, handLX, handY, 4.8, accentColor);
+      drawJointCap(ctx, handRX, handY, 4.8, accentColor);
+
+      if (showVectors) {
+        drawForceVector(ctx, cx - 32, 54, cx - 74, 54, accentColor, timeSec);
+        drawForceVector(ctx, cx + 32, 54, cx + 74, 54, accentColor, timeSec);
+      }
+      break;
+    }
+
+    case 'warmup_scapular_pulldown': {
+      const cx = 180;
+      ctx.fillStyle = '#334155';
+      roundRectPath(ctx, cx - 28, 136, 56, 10, 4);
+      ctx.fill();
+      ctx.fillRect(cx - 5, 146, 10, 29);
+      ctx.fillRect(cx - 50, 10, 100, 7);
+      drawJointCap(ctx, cx, 18, 5.5, accentColor);
+
+      // Straight-arm scapular depression: shoulders glide down away from ears
+      const depress = lerp(0, 13, p);
+      const barY = 28 + depress;
+      const shY = 74 + depress * 0.85;
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, 18);
+      ctx.lineTo(cx, barY);
+      ctx.stroke();
+
+      drawFrontTorso(ctx, cx, shY, 134, 23, 14);
+      drawHead(ctx, cx, 56, 10, 0);
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, cx - 19, shY + 18, 11, 18, -0.2, accentColor, squeeze);
+        drawMuscleGlow(ctx, cx + 19, shY + 18, 11, 18, 0.2, accentColor, squeeze);
+      }
+
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 64, barY + 4);
+      ctx.lineTo(cx - 44, barY);
+      ctx.lineTo(cx + 44, barY);
+      ctx.lineTo(cx + 64, barY + 4);
+      ctx.stroke();
+
+      const handLX = cx - 48;
+      const handRX = cx + 48;
+      // Straight arms (no elbow bend)
+      drawLimb(ctx, cx - 22, shY + 2, handLX, barY + 1, 6.4, 4.6);
+      drawLimb(ctx, cx + 22, shY + 2, handRX, barY + 1, 6.4, 4.6);
+      drawJointCap(ctx, handLX, barY + 1, 4.5, accentColor);
+      drawJointCap(ctx, handRX, barY + 1, 4.5, accentColor);
+
+      if (showVectors) {
+        drawForceVector(ctx, cx - 54, 62, cx - 54, 92, accentColor, timeSec);
+        drawForceVector(ctx, cx + 54, 62, cx + 54, 92, accentColor, timeSec);
+      }
+      break;
+    }
+
+    case 'warmup_ankle_rocks': {
+      const backKneeX = 128;
+      const backKneeY = 170;
+      const ankleX = 212;
+      const ankleY = 170;
+      const kneeX = lerp(206, 246, p);
+      const kneeY = lerp(128, 134, p);
+      const hipX = lerp(144, 180, p);
+      const hipY = lerp(126, 130, p);
+      const shX = hipX + 6;
+      const shY = hipY - 46;
+
+      // Back leg kneeling
+      drawLimb(ctx, backKneeX, backKneeY, 92, 171, 6.5, 4.8, '#64748b', '#334155');
+      drawLimb(ctx, hipX, hipY, backKneeX, backKneeY, 8.8, 7, '#64748b', '#334155');
+
+      // Front foot flat on floor (heel glued)
+      drawLimb(ctx, ankleX - 6, 171, ankleX + 20, 171, 4.8, 4.2, '#cbd5e1', '#64748b');
+      drawLimb(ctx, hipX, hipY, kneeX, kneeY, 9.2, 7.4);
+      drawLimb(ctx, kneeX, kneeY, ankleX, ankleY, 7.4, 5.4);
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, ankleX + 2, ankleY - 4, 13, 11, 0, accentColor, 0.35 + squeeze * 0.65);
+      }
+
+      drawSideTorso(ctx, hipX, hipY, shX, shY, 1.0);
+      drawHead(ctx, shX + 3, shY - 17, 10, 1);
+      // Hands resting on front knee
+      drawLimb(ctx, shX, shY + 4, kneeX - 4, kneeY - 4, 6, 4.4);
+      drawJointCap(ctx, kneeX, kneeY, 5.8);
+      drawJointCap(ctx, ankleX, ankleY, 5, accentColor);
+
+      if (showVectors) drawForceVector(ctx, 200, 112, 248, 118, accentColor, timeSec);
+      break;
+    }
+
+    case 'warmup_leg_swings': {
+      // Vertical support post
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(126, 20, 8, 155);
+
+      const hipX = 186;
+      const hipY = 104;
+      const shX = 186;
+      const shY = 58;
+
+      // Standing support leg
+      drawLimb(ctx, hipX, hipY, hipX, 138, 8.5, 6.8, '#64748b', '#334155');
+      drawLimb(ctx, hipX, 138, hipX, 173, 6.8, 5, '#64748b', '#334155');
+
+      // Swinging leg oscillating smoothly forward and back
+      const swing = Math.sin(tempo.u * Math.PI * 2) * 0.85;
+      const legAng = Math.PI / 2 - swing;
+      const kneeX = hipX + Math.cos(legAng) * 35;
+      const kneeY = hipY + Math.sin(legAng) * 35;
+      const footX = hipX + Math.cos(legAng) * 68;
+      const footY = hipY + Math.sin(legAng) * 68;
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, hipX, hipY, 15, 13, 0, accentColor, 0.4 + Math.abs(swing) * 0.55);
+      }
+
+      drawLimb(ctx, hipX, hipY, kneeX, kneeY, 9.2, 7.2);
+      drawLimb(ctx, kneeX, kneeY, footX, footY, 7.2, 5);
+      drawJointCap(ctx, footX, footY, 4.8, accentColor);
+
+      drawSideTorso(ctx, hipX, hipY, shX, shY, 1.0);
+      drawHead(ctx, shX + 3, 39, 10, 1);
+      // Hand holding support post
+      drawLimb(ctx, shX, shY + 4, 134, 68, 6, 4.5);
+      drawJointCap(ctx, 134, 68, 4.5, '#cbd5e1');
+
+      if (showVectors) {
+        drawForceVector(ctx, 146, 154, 232, 154, accentColor, timeSec);
+      }
+      break;
+    }
+
+    case 'warmup_worlds_greatest': {
+      const hipX = 156;
+      const hipY = 134;
+      const frontKneeX = 212;
+      const frontKneeY = 128;
+      const frontFootX = 216;
+      const frontFootY = 171;
+      const shX = 204;
+      const shY = 104;
+
+      // Extended rear lunge leg
+      drawLimb(ctx, hipX, hipY, 122, 152, 8.5, 6.8, '#64748b', '#334155');
+      drawLimb(ctx, 122, 152, 86, 171, 6.8, 4.8, '#64748b', '#334155');
+
+      // Front bent lunge leg
+      drawLimb(ctx, hipX, hipY, frontKneeX, frontKneeY, 9.4, 7.4);
+      drawLimb(ctx, frontKneeX, frontKneeY, frontFootX, frontFootY, 7.4, 5.2);
+
+      // Inside support arm planted on floor beside front foot
+      drawLimb(ctx, shX, shY + 2, 200, 170, 5.8, 4.4, '#64748b', '#334155');
+
+      drawSideTorso(ctx, hipX, hipY, shX, shY, 1.0);
+      drawHead(ctx, shX + 18, shY - 6, 9.5, 1);
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, hipX + 10, hipY + 2, 14, 10, 0.2, accentColor, 0.35 + squeeze * 0.45);
+        drawMuscleGlow(ctx, shX, shY, 15, 12, -0.3, accentColor, squeeze);
+      }
+
+      // Thoracic rotation arm sweeping up toward ceiling
+      const reachAng = lerp(1.38, -1.42, p);
+      const handX = shX + Math.cos(reachAng) * 58;
+      const handY = shY + Math.sin(reachAng) * 58;
+      const elX = lerp(shX, handX, 0.5) + lerp(6, 0, p);
+      const elY = lerp(shY, handY, 0.5);
+
+      drawLimb(ctx, shX, shY, elX, elY, 6.6, 5.2);
+      drawLimb(ctx, elX, elY, handX, handY, 5.2, 4.2);
+      drawJointCap(ctx, shX, shY, 6);
+      drawJointCap(ctx, handX, handY, 5, accentColor);
+
+      if (showVectors) drawForceVector(ctx, 238, 128, 232, 46, accentColor, timeSec);
+      break;
+    }
+
+    case 'warmup_squat_bridge': {
+      const ankleX = 184;
+      const ankleY = 171;
+      const hipX = lerp(150, 182, p);
+      const hipY = lerp(136, 98, p);
+      const shX = lerp(168, 184, p);
+      const shY = lerp(92, 52, p);
+
+      const legIK = solveIK2Bone(hipX, hipY, ankleX, ankleY, 38, 38, -1);
+      drawLimb(ctx, hipX, hipY, legIK.jx, legIK.jy, 9.4, 7.4);
+      drawLimb(ctx, legIK.jx, legIK.jy, ankleX, ankleY, 7.4, 5.4);
+      drawJointCap(ctx, legIK.jx, legIK.jy, 5.8);
+
+      if (showVectors) {
+        const quadAng = Math.atan2(legIK.jy - hipY, legIK.jx - hipX);
+        drawMuscleGlow(
+          ctx,
+          (hipX + legIK.jx) * 0.5 + 3,
+          (hipY + legIK.jy) * 0.5 - 3,
+          17,
+          9,
+          quadAng,
+          accentColor,
+          0.35 + squeeze * 0.65,
+        );
+        drawMuscleGlow(ctx, hipX - 4, hipY, 12, 10, 0, accentColor, squeeze);
+      }
+
+      drawSideTorso(ctx, hipX, hipY, shX, shY, 1.0);
+      drawHead(ctx, shX + 3, shY - 17, 10, 1);
+
+      // Arms reaching forward for balance while squatting down
+      const handX = shX + lerp(48, 10, p);
+      const handY = shY + lerp(2, 46, p);
+      drawLimb(ctx, shX, shY + 3, handX, handY, 6, 4.4);
+      drawJointCap(ctx, handX, handY, 4.4, accentColor);
+
+      if (showVectors) drawForceVector(ctx, 240, 134, 240, 74, accentColor, timeSec);
+      break;
+    }
+
+    case 'cooldown_chest_stretch': {
+      // Vertical doorway / rack post on right
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(228, 16, 10, 159);
+
+      const lean = lerp(0, 15, p);
+      const hipX = 160 + lean * 0.55;
+      const hipY = 110;
+      const shX = 172 + lean;
+      const shY = 66;
+
+      // Split stance stepping forward
+      drawLimb(ctx, hipX, hipY, 146, 142, 8.5, 6.5, '#64748b', '#334155');
+      drawLimb(ctx, 146, 142, 132, 173, 6.5, 4.8, '#64748b', '#334155');
+      drawLimb(ctx, hipX, hipY, 186 + lean * 0.25, 140, 8.8, 6.8);
+      drawLimb(ctx, 186 + lean * 0.25, 140, 194, 173, 6.8, 5);
+
+      drawSideTorso(ctx, hipX, hipY, shX, shY, 1.05);
+      drawHead(ctx, shX + 6, 46, 10, 1);
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, shX + 10, shY + 5, 16, 11, 0.2, accentColor, 0.35 + squeeze * 0.65);
+      }
+
+      // Forearm braced vertically on rack post at 90 degrees
+      const elX = 224;
+      const elY = 68;
+      const handX = 224;
+      const handY = 34;
+      drawLimb(ctx, shX, shY, elX, elY, 6.8, 5.4);
+      drawLimb(ctx, elX, elY, handX, handY, 5.4, 4.4);
+      drawJointCap(ctx, shX, shY, 6);
+      drawJointCap(ctx, elX, elY, 4.8);
+      drawJointCap(ctx, handX, handY, 4.8, accentColor);
+
+      if (showVectors) drawForceVector(ctx, 140, 84, 182, 84, accentColor, timeSec);
+      break;
+    }
+
+    case 'cooldown_cross_body_shoulder': {
+      const cx = 180;
+      drawLimb(ctx, cx - 9, 112, cx - 13, 144, 8, 6.5);
+      drawLimb(ctx, cx - 13, 144, cx - 14, 173, 6.5, 5);
+      drawLimb(ctx, cx + 9, 112, cx + 13, 144, 8, 6.5);
+      drawLimb(ctx, cx + 13, 144, cx + 14, 173, 6.5, 5);
+      drawFrontTorso(ctx, cx, 66, 114, 21, 13);
+      drawHead(ctx, cx, 46, 10, 0);
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, cx + 22, 68, 15, 13, 0, accentColor, 0.35 + squeeze * 0.65);
+      }
+
+      // Right arm stretched horizontally across chest
+      const shRX = cx + 21;
+      const shRY = 68;
+      const handRX = lerp(cx - 26, cx - 44, p);
+      const handRY = 76;
+      const elRX = lerp(shRX, handRX, 0.5);
+      const elRY = 74;
+
+      drawLimb(ctx, shRX, shRY, elRX, elRY, 6.8, 5.4);
+      drawLimb(ctx, elRX, elRY, handRX, handRY, 5.4, 4.4);
+      drawJointCap(ctx, shRX, shRY, 6);
+      drawJointCap(ctx, handRX, handRY, 4.4, '#cbd5e1');
+
+      // Left arm hooking behind stretched forearm to pull closer
+      const hookX = lerp(cx - 8, cx - 16, p);
+      const hookY = 76;
+      drawLimb(ctx, cx - 21, 68, cx - 28, 94, 6.4, 5.2);
+      drawLimb(ctx, cx - 28, 94, hookX, hookY, 5.2, 4.4);
+      drawJointCap(ctx, hookX, hookY, 4.8, accentColor);
+
+      if (showVectors) drawForceVector(ctx, cx + 8, 56, cx - 34, 56, accentColor, timeSec);
+      break;
+    }
+
+    case 'cooldown_overhead_triceps': {
+      const cx = 180;
+      drawLimb(ctx, cx - 9, 112, cx - 13, 144, 8, 6.5);
+      drawLimb(ctx, cx - 13, 144, cx - 14, 173, 6.5, 5);
+      drawLimb(ctx, cx + 9, 112, cx + 13, 144, 8, 6.5);
+      drawLimb(ctx, cx + 13, 144, cx + 14, 173, 6.5, 5);
+      drawFrontTorso(ctx, cx, 66, 114, 21, 13);
+      drawHead(ctx, cx, 46, 10, 0);
+
+      // Right arm raised and folded behind head
+      const shRX = cx + 21;
+      const shRY = 66;
+      const elRX = cx + lerp(18, 8, p);
+      const elRY = lerp(30, 24, p);
+      const handRX = cx + 2;
+      const handRY = 54;
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, (shRX + elRX) * 0.5 + 3, (shRY + elRY) * 0.5, 10, 17, 0.25, accentColor, 0.35 + squeeze * 0.65);
+      }
+
+      // Forearm tucked behind head (drawn muted behind elbow)
+      drawLimb(ctx, elRX, elRY, handRX, handRY, 5, 4, '#64748b', '#334155');
+      drawLimb(ctx, shRX, shRY, elRX, elRY, 6.8, 5.4);
+      drawJointCap(ctx, shRX, shRY, 6);
+      drawJointCap(ctx, elRX, elRY, 5.2, '#e2e8f0');
+
+      // Left arm reaching overhead to gently guide right elbow inward
+      const elLX = cx - 32;
+      const elLY = 40;
+      drawLimb(ctx, cx - 21, 66, elLX, elLY, 6.4, 5.2);
+      drawLimb(ctx, elLX, elLY, elRX - 3, elRY, 5.2, 4.2);
+      drawJointCap(ctx, elRX - 3, elRY, 4.6, accentColor);
+
+      if (showVectors) drawForceVector(ctx, cx + 32, 22, cx - 4, 22, accentColor, timeSec);
+      break;
+    }
+
+    case 'cooldown_childs_pose': {
+      // Shins flat on mat, hips sunk back onto heels
+      const sink = lerp(0, 10, p);
+      const ankleX = 86;
+      const ankleY = 171;
+      const kneeX = 148;
+      const kneeY = 170;
+      const hipX = 104;
+      const hipY = 144 + sink * 0.4;
+      const shX = 176 + lerp(0, 6, p);
+      const shY = 134 + sink;
+
+      drawLimb(ctx, kneeX, kneeY, ankleX, ankleY, 6.5, 4.8, '#94a3b8', '#475569');
+      drawLimb(ctx, hipX, hipY, kneeX, kneeY, 9.5, 7.5);
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, (hipX + shX) * 0.5 + 8, (hipY + shY) * 0.5 - 4, 26, 11, -0.1, accentColor, 0.35 + squeeze * 0.65);
+      }
+
+      drawSideTorso(ctx, hipX, hipY, shX, shY, 1.0);
+      drawHead(ctx, shX + 14, shY + 12, 9.5, 1);
+
+      // Arms stretched long forward on floor
+      const handX = lerp(246, 268, p);
+      const handY = 169;
+      const elX = lerp(shX, handX, 0.52);
+      const elY = lerp(shY, handY, 0.52) + 4;
+      drawLimb(ctx, shX, shY, elX, elY, 6.4, 5);
+      drawLimb(ctx, elX, elY, handX, handY, 5, 4);
+      drawJointCap(ctx, handX, handY, 4.8, accentColor);
+
+      if (showVectors) drawForceVector(ctx, 214, 134, 266, 150, accentColor, timeSec);
+      break;
+    }
+
+    case 'cooldown_wall_bicep': {
+      // Vertical wall / rack post on left
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(114, 16, 10, 159);
+
+      const lean = lerp(0, 14, p);
+      const hipX = 192 + lean * 0.45;
+      const hipY = 110;
+      const shX = 194 + lean;
+      const shY = 66;
+
+      drawLimb(ctx, hipX, hipY, hipX - 4, 142, 8.8, 6.8);
+      drawLimb(ctx, hipX - 4, 142, hipX - 6, 173, 6.8, 5);
+
+      // Straight arm extended backward with palm pressed against wall
+      const handX = 126;
+      const handY = 76;
+      const elX = lerp(shX, handX, 0.5);
+      const elY = lerp(shY, handY, 0.5);
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, elX + 6, elY - 2, 20, 9, -0.15, accentColor, 0.35 + squeeze * 0.65);
+      }
+
+      drawSideTorso(ctx, hipX, hipY, shX, shY, 1.0);
+      drawHead(ctx, shX + 5, 46, 10, 1);
+      drawLimb(ctx, shX, shY, elX, elY, 6.8, 5.4);
+      drawLimb(ctx, elX, elY, handX, handY, 5.4, 4.4);
+      drawJointCap(ctx, shX, shY, 6);
+      drawJointCap(ctx, handX, handY, 4.8, accentColor);
+
+      if (showVectors) drawForceVector(ctx, 216, 74, 256, 74, accentColor, timeSec);
+      break;
+    }
+
+    case 'cooldown_knee_to_chest': {
+      // Lying supine on floor mat
+      const headX = 100;
+      const headY = 158;
+      const shX = 126;
+      const shY = 160;
+      const hipX = 192;
+      const hipY = 160;
+
+      const kneeX = lerp(178, 152, p);
+      const kneeY = lerp(114, 122, p);
+      const ankleX = kneeX + 26;
+      const ankleY = kneeY + 18;
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, hipX - 6, hipY + 2, 18, 11, 0, accentColor, 0.35 + squeeze * 0.65);
+      }
+
+      drawSideTorso(ctx, hipX, hipY, shX, shY, -1.0);
+      drawHead(ctx, headX, headY, 10, 1);
+      drawLimb(ctx, hipX, hipY, kneeX, kneeY, 9.5, 7.5);
+      drawLimb(ctx, kneeX, kneeY, ankleX, ankleY, 7.5, 5.2);
+      drawJointCap(ctx, kneeX, kneeY, 5.8);
+
+      // Arms wrapping over knees gently hugging them toward chest
+      const ik = solveIK2Bone(shX, shY - 2, kneeX + 4, kneeY + 2, 30, 30, 1);
+      drawLimb(ctx, shX, shY - 2, ik.jx, ik.jy, 6.4, 5.2);
+      drawLimb(ctx, ik.jx, ik.jy, kneeX + 4, kneeY + 2, 5.2, 4.2);
+      drawJointCap(ctx, kneeX + 4, kneeY + 2, 4.8, accentColor);
+
+      if (showVectors) drawForceVector(ctx, 198, 102, 154, 108, accentColor, timeSec);
+      break;
+    }
+
+    case 'cooldown_quad_stretch': {
+      // Support pole on right
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(240, 20, 8, 155);
+
+      const hipX = 182;
+      const hipY = 102;
+      const shX = 184;
+      const shY = 56;
+
+      // Standing support leg
+      drawLimb(ctx, hipX, hipY, hipX + 2, 138, 8.8, 6.8, '#64748b', '#334155');
+      drawLimb(ctx, hipX + 2, 138, hipX + 2, 173, 6.8, 5, '#64748b', '#334155');
+
+      // Stretched quad leg: knee pointing straight down, heel pulled up to glutes
+      const kneeX = 178;
+      const kneeY = 138;
+      const ankleX = lerp(146, 156, p);
+      const ankleY = lerp(124, 106, p);
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, hipX + 3, 120, 10, 18, 0.08, accentColor, 0.35 + squeeze * 0.65);
+      }
+
+      drawLimb(ctx, hipX, hipY, kneeX, kneeY, 9.4, 7.4);
+      drawLimb(ctx, kneeX, kneeY, ankleX, ankleY, 7.4, 5.2);
+      drawJointCap(ctx, kneeX, kneeY, 5.6);
+
+      drawSideTorso(ctx, hipX, hipY, shX, shY, 1.0);
+      drawHead(ctx, shX + 3, 37, 10, 1);
+
+      // Far hand holding support pole
+      drawLimb(ctx, shX, shY + 4, 240, 68, 5.6, 4.4, '#64748b', '#334155');
+      // Near hand holding ankle behind hip
+      const ik = solveIK2Bone(shX, shY + 2, ankleX, ankleY, 30, 30, -1);
+      drawLimb(ctx, shX, shY + 2, ik.jx, ik.jy, 6.4, 5.2);
+      drawLimb(ctx, ik.jx, ik.jy, ankleX, ankleY, 5.2, 4.2);
+      drawJointCap(ctx, ankleX, ankleY, 5, accentColor);
+
+      if (showVectors) drawForceVector(ctx, 134, 134, 146, 98, accentColor, timeSec);
+      break;
+    }
+
+    case 'cooldown_hamstring_stretch': {
+      const hipX = 152;
+      const hipY = 108;
+
+      // Back bent supporting leg
+      drawLimb(ctx, hipX, hipY, 160, 142, 8.5, 6.8, '#64748b', '#334155');
+      drawLimb(ctx, 160, 142, 152, 173, 6.8, 5, '#64748b', '#334155');
+
+      // Front extended straight leg with flexed toes
+      const frontKneeX = 188;
+      const frontKneeY = 138;
+      const frontHeelX = 224;
+      const frontHeelY = 171;
+      drawLimb(ctx, hipX, hipY, frontKneeX, frontKneeY, 9.4, 7.4);
+      drawLimb(ctx, frontKneeX, frontKneeY, frontHeelX, frontHeelY, 7.4, 5.2);
+      // Flexed toes pointing up
+      drawLimb(ctx, frontHeelX, frontHeelY, frontHeelX + 10, frontHeelY - 10, 4.6, 3.8, '#cbd5e1', '#64748b');
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, 170, 128, 19, 9, 0.72, accentColor, 0.35 + squeeze * 0.65);
+      }
+
+      // Straight back hinging smoothly forward over extended leg
+      const torsoAng = lerp(-1.12, -0.44, p);
+      const shX = hipX + Math.cos(torsoAng) * 48;
+      const shY = hipY + Math.sin(torsoAng) * 48;
+      drawSideTorso(ctx, hipX, hipY, shX, shY, 1.0);
+      drawHead(ctx, shX + Math.cos(torsoAng) * 16, shY + Math.sin(torsoAng) * 16, 10, 1);
+
+      // Hands reaching lightly toward thigh / shin
+      const handX = lerp(186, 208, p);
+      const handY = lerp(128, 146, p);
+      drawLimb(ctx, shX, shY + 2, handX, handY, 6, 4.4);
+      drawJointCap(ctx, handX, handY, 4.6, accentColor);
+
+      if (showVectors) drawForceVector(ctx, 212, 74, 224, 114, accentColor, timeSec);
+      break;
+    }
+
+    case 'cooldown_figure4_glute': {
+      // Lying supine on mat
+      const headX = 96;
+      const headY = 158;
+      const shX = 122;
+      const shY = 160;
+      const hipX = 190;
+      const hipY = 160;
+      const pull = lerp(0, 20, p);
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, hipX + 2, hipY - 4, 16, 12, 0, accentColor, 0.35 + squeeze * 0.65);
+      }
+
+      drawSideTorso(ctx, hipX, hipY, shX, shY, -1.0);
+      drawHead(ctx, headX, headY, 10, 1);
+
+      // Supporting leg pulled gently toward chest
+      const supKneeX = 186 - pull;
+      const supKneeY = 114;
+      const supFootX = 224 - pull;
+      const supFootY = 118;
+      drawLimb(ctx, hipX, hipY, supKneeX, supKneeY, 9.2, 7.2, '#94a3b8', '#475569');
+      drawLimb(ctx, supKneeX, supKneeY, supFootX, supFootY, 7.2, 5, '#94a3b8', '#475569');
+
+      // Crossed Figure-4 leg: knee rotated outward, ankle resting over opposite knee
+      const figKneeX = 212 - pull * 0.65;
+      const figKneeY = 132;
+      const figAnkleX = supKneeX + 4;
+      const figAnkleY = supKneeY + 4;
+      drawLimb(ctx, hipX, hipY, figKneeX, figKneeY, 9.2, 7.2);
+      drawLimb(ctx, figKneeX, figKneeY, figAnkleX, figAnkleY, 7.2, 5);
+      drawJointCap(ctx, figAnkleX, figAnkleY, 5, accentColor);
+
+      // Hands wrapping behind supporting thigh
+      const holdX = lerp(hipX, supKneeX, 0.56);
+      const holdY = lerp(hipY, supKneeY, 0.56);
+      const ik = solveIK2Bone(shX, shY - 2, holdX, holdY, 32, 32, 1);
+      drawLimb(ctx, shX, shY - 2, ik.jx, ik.jy, 6.2, 5);
+      drawLimb(ctx, ik.jx, ik.jy, holdX, holdY, 5, 4.2);
+      drawJointCap(ctx, holdX, holdY, 4.4, '#e2e8f0');
+
+      if (showVectors) drawForceVector(ctx, 212, 98, 166, 102, accentColor, timeSec);
+      break;
+    }
+
+    case 'cooldown_wall_calf': {
+      // Vertical wall on right
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(244, 16, 12, 159);
+
+      const lean = lerp(0, 14, p);
+      const backFootX = 116;
+      const backFootY = 172;
+      const hipX = 174 + lean * 0.75;
+      const hipY = 104;
+      const backKneeX = lerp(backFootX, hipX, 0.5);
+      const backKneeY = lerp(backFootY, hipY, 0.5);
+      const shX = 198 + lean;
+      const shY = 64;
+
+      // Back straight leg with heel pressed flat into floor
+      drawLimb(ctx, backFootX - 6, 172, backFootX + 14, 172, 4.6, 4, '#cbd5e1', '#64748b');
+      drawLimb(ctx, hipX, hipY, backKneeX, backKneeY, 9.2, 7.4);
+      drawLimb(ctx, backKneeX, backKneeY, backFootX, backFootY, 7.4, 5.2);
+
+      if (showVectors) {
+        drawMuscleGlow(ctx, (backKneeX + backFootX) * 0.5 - 4, (backKneeY + backFootY) * 0.5 + 2, 10, 18, 0.72, accentColor, 0.35 + squeeze * 0.65);
+      }
+
+      // Front bent knee
+      const frontKneeX = 212 + lean * 0.8;
+      const frontKneeY = 132;
+      drawLimb(ctx, hipX, hipY, frontKneeX, frontKneeY, 8.8, 7, '#64748b', '#334155');
+      drawLimb(ctx, frontKneeX, frontKneeY, 208, 172, 7, 5, '#64748b', '#334155');
+
+      drawSideTorso(ctx, hipX, hipY, shX, shY, 1.0);
+      drawHead(ctx, shX + 10, 46, 10, 1);
+
+      // Arms pressing forward against wall
+      const handX = 242;
+      const handY = 70;
+      const ik = solveIK2Bone(shX, shY + 2, handX, handY, 24, 24, 1);
+      drawLimb(ctx, shX, shY + 2, ik.jx, ik.jy, 6.4, 5);
+      drawLimb(ctx, ik.jx, ik.jy, handX, handY, 5, 4.2);
+      drawJointCap(ctx, handX, handY, 4.8, accentColor);
+
+      if (showVectors) drawForceVector(ctx, 188, 118, 232, 118, accentColor, timeSec);
       break;
     }
 

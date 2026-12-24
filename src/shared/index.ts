@@ -9,6 +9,7 @@ export { formatDuration, formatThaiDate } from './lib/format';
 export { copyToClipboard } from './lib/clipboard';
 export {
   buildRestTimerWavBuffer,
+  configureAmbientAudioSession,
   ensureAudioCtx,
   isBackgroundRestAudioActive,
   playBeep,
@@ -16,6 +17,13 @@ export {
   startBackgroundRestAudio,
   stopBackgroundRestAudio,
 } from './lib/audio/soundSynth';
+export {
+  cancelBackgroundRestNotification,
+  scheduleBackgroundRestNotification,
+  showRestNotification,
+  subscribeRestNotificationConfirm,
+  type RestNotificationPayload,
+} from './lib/notifications/restNotification';
 export {
   attachFxCanvas,
   launchMultiWaveConfetti,

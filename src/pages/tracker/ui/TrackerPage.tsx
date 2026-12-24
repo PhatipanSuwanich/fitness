@@ -110,6 +110,14 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
   const activeDay: WorkoutDay = currentTab === 'history' ? 'push' : currentTab;
   const currentProgram = DEFAULT_PROGRAMS[activeDay];
   const dayExercises = workout.exercisesByDay[activeDay];
+  const suggestedExercises = useMemo(
+    () => currentProgram.exercises.filter((ex) => ex.hidden),
+    [currentProgram],
+  );
+  const existingExerciseIds = useMemo(
+    () => dayExercises.map((ex) => ex.id),
+    [dayExercises],
+  );
 
   const dailyStats = useMemo(
     () => computeDailyStats(dayExercises, workout.activeLogs[activeDay]),
@@ -324,6 +332,18 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
               steps={currentProgram.warmup}
               completedIds={completedRoutines}
               defaultOpen={false}
+              accentColor={currentProgram.color}
+              showAnimations={showAnimations}
+              suspendAnimLoop={cinemaState.open}
+              onOpenCinema={(exercise, phaseTime, speed, showVectors) =>
+                setCinemaState({
+                  open: true,
+                  exercise,
+                  phaseTime,
+                  speed,
+                  showVectors,
+                })
+              }
               onToggleStep={handleToggleRoutineStep}
               onStartTimer={handleStartRestTimer}
             />
@@ -385,6 +405,18 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
               steps={currentProgram.cooldown}
               completedIds={completedRoutines}
               defaultOpen={false}
+              accentColor="#06b6d4"
+              showAnimations={showAnimations}
+              suspendAnimLoop={cinemaState.open}
+              onOpenCinema={(exercise, phaseTime, speed, showVectors) =>
+                setCinemaState({
+                  open: true,
+                  exercise,
+                  phaseTime,
+                  speed,
+                  showVectors,
+                })
+              }
               onToggleStep={handleToggleRoutineStep}
               onStartTimer={handleStartRestTimer}
             />
@@ -413,8 +445,14 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
         ) : (
           <HistoryDashboard
             history={workout.history}
+            historyScope={workout.historyScope}
+            selectedMonth={workout.selectedMonth}
+            historyLoading={workout.historyLoading}
             prs={workout.prs}
             hasMissingSeedSessions={workout.hasMissingSeedSessions}
+            onStepMonth={workout.stepHistoryMonth}
+            onShowAllHistory={workout.showAllHistory}
+            onShowMonthlyHistory={workout.showMonthlyHistory}
             onImportSeedHistory={async () => {
               const count = await workout.importSeedHistory();
               showToast(
@@ -444,6 +482,7 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
         onAdjust={rest.adjustRestTimer}
         onTogglePause={rest.toggleRestPause}
         onSkip={rest.skipRestTimer}
+        onConfirm={rest.confirmRestComplete}
       />
 
       <CinemaModal
@@ -459,6 +498,8 @@ export function TrackerPage({ isCloudMode, authRepo, workoutRepos }: TrackerPage
       <AddExerciseModal
         open={addExerciseOpen}
         day={activeDay}
+        suggestedExercises={suggestedExercises}
+        existingExerciseIds={existingExerciseIds}
         onClose={() => setAddExerciseOpen(false)}
         onSave={workout.saveCustomExercise}
       />

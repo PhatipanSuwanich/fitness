@@ -94,9 +94,35 @@ describe('Workout Domain Calculations', () => {
     ]);
   });
 
-  it('marks Pec Deck Machine Fly (push_6) as hidden while keeping it in DEFAULT_PROGRAMS', () => {
-    const pecDeck = DEFAULT_PROGRAMS.push.exercises.find((e) => e.id === 'push_6');
-    expect(pecDeck).toBeDefined();
-    expect(pecDeck?.hidden).toBe(true);
+  it('keeps hidden animated exercises in DEFAULT_PROGRAMS as suggestions while excluding them from active defaults', () => {
+    const pushHiddenIds = DEFAULT_PROGRAMS.push.exercises
+      .filter((e) => e.hidden)
+      .map((e) => e.id);
+    const pullHiddenIds = DEFAULT_PROGRAMS.pull.exercises
+      .filter((e) => e.hidden)
+      .map((e) => e.id);
+
+    expect(pushHiddenIds).toEqual(expect.arrayContaining(['push_5', 'push_6']));
+    expect(pullHiddenIds).toEqual(expect.arrayContaining(['pull_2', 'pull_4']));
+
+    // New active exercises & moved Hyperextension Bench
+    expect(DEFAULT_PROGRAMS.push.exercises.some((e) => e.id === 'push_9' && !e.hidden)).toBe(true);
+    expect(DEFAULT_PROGRAMS.push.exercises.some((e) => e.id === 'push_10' && !e.hidden)).toBe(true);
+    expect(DEFAULT_PROGRAMS.pull.exercises.some((e) => e.id === 'pull_9' && !e.hidden)).toBe(true);
+    expect(DEFAULT_PROGRAMS.pull.exercises.some((e) => e.id === 'pull_10' && !e.hidden)).toBe(true);
+    expect(DEFAULT_PROGRAMS.pull.exercises.some((e) => e.id === 'pull_8')).toBe(false);
+    expect(DEFAULT_PROGRAMS.legs.exercises.some((e) => e.id === 'pull_8' && !e.hidden)).toBe(true);
+  });
+
+  it('assigns kinematic animations to every warm-up and cool-down step across Push, Pull, and Legs', () => {
+    for (const day of ['push', 'pull', 'legs'] as const) {
+      const { warmup, cooldown } = DEFAULT_PROGRAMS[day];
+      expect(warmup.length).toBeGreaterThan(0);
+      expect(cooldown.length).toBeGreaterThan(0);
+      for (const step of [...warmup, ...cooldown]) {
+        expect(step.anim).toBeDefined();
+        expect(step.anim).not.toBe('custom');
+      }
+    }
   });
 });

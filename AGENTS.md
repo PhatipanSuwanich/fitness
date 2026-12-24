@@ -24,6 +24,7 @@
 - **ห้ามเรียก React `setState` ภายใน `requestAnimationFrame` ลูป 60fps** — ให้ใช้ `useRef` อัปเดต Canvas และ DOM HUD โดยตรง
 - **Auth-before-Firestore** — ต้องรอผล `onAuthStateChanged` / `signInAnonymously` ก่อนสร้าง `onSnapshot` เสมอ
 - **Dependency Injection** — ต่อสาย Repositories ที่ Composition Root (`src/app/di/container.ts`) เท่านั้น
+- **Firebase Deploy Target Lock** — โปรเจกต์นี้ deploy ไปที่ `fitness-60fbb` เท่านั้น ห้ามรัน `firebase deploy` เปล่าๆ โดยไม่ระบุ `--project fitness-60fbb` (ให้ใช้ `npm run deploy`, `npm run deploy:hosting` หรือ `npm run deploy:firestore` ซึ่งมี `predeploy` guard ตรวจสอบ `GCLOUD_PROJECT` และ `hosting.site` ล็อกไว้ใน `firebase.json`)
 
 ## 3. เอกสารกฎฉบับเต็ม
 
@@ -40,3 +41,6 @@
 - `npm run typecheck` — ตรวจสอบ TypeScript (`tsc --noEmit`)
 - `npm test` — รัน Vitest (domain tests, use-case tests, และ architecture boundary tests)
 - `npm run build` — build production bundle (`tsc -b && vite build`)
+- `npm run deploy` — build และ deploy ทั้ง Firestore + Hosting ไปยัง `fitness-60fbb`
+- `npm run deploy:hosting` — build และ deploy เฉพาะ Hosting ไปยัง `fitness-60fbb`
+- `npm run deploy:firestore` — deploy เฉพาะ Firestore rules/indexes ไปยัง `fitness-60fbb`

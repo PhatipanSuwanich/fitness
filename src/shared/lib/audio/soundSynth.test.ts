@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { buildRestTimerWavBuffer } from './soundSynth';
+import { afterEach, describe, expect, it } from 'vitest';
+import { buildRestTimerWavBuffer, configureAmbientAudioSession } from './soundSynth';
 
 function readAscii(view: DataView, offset: number, len: number): string {
   let out = '';
@@ -53,5 +53,36 @@ describe('buildRestTimerWavBuffer', () => {
       chimeDeviation = Math.max(chimeDeviation, Math.abs(pcm[i] - 128));
     }
     expect(chimeDeviation).toBeGreaterThan(40);
+  });
+});
+
+describe('configureAmbientAudioSession', () => {
+  const originalNavigator = globalThis.navigator;
+
+  afterEach(() => {
+    Object.defineProperty(globalThis, 'navigator', {
+      value: originalNavigator,
+      configurable: true,
+    });
+  });
+
+  it('sets navigator.audioSession.type to ambient so background music is not paused', () => {
+    const mockAudioSession = { type: 'playback' };
+    Object.defineProperty(globalThis, 'navigator', {
+      value: { audioSession: mockAudioSession },
+      configurable: true,
+    });
+
+    configureAmbientAudioSession();
+    expect(mockAudioSession.type).toBe('ambient');
+  });
+
+  it('does not throw when navigator.audioSession is unsupported', () => {
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {},
+      configurable: true,
+    });
+
+    expect(() => configureAmbientAudioSession()).not.toThrow();
   });
 });

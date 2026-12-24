@@ -40,3 +40,10 @@
 
 - หากไม่มีค่า `VITE_FIREBASE_*` ใน `.env` (`isFirebaseConfigured() === false`), DI Container (`src/app/di/container.ts`) ต้องสลับไปใช้ `LocalAuthRepository` และ `Local*Repository` โดยอัตโนมัติ
 - UI และ Domain Layer ต้องทำงานได้เหมือนกัน 100% ทั้งโหมด Firestore และโหมด Preview
+
+## 5. Deploy Target Safety (`fitness-60fbb`)
+
+- โปรเจกต์นี้ต้อง deploy ไปที่ **`fitness-60fbb`** เท่านั้น
+- ห้ามรัน `firebase deploy` โดยไม่ระบุ `--project fitness-60fbb` เพราะ Firebase CLI local configstore (`firebase use`) อาจถูก override ชี้ไปยังโปรเจกต์อื่นในเครื่อง
+- ใช้ `npm run deploy`, `npm run deploy:hosting`, หรือ `npm run deploy:firestore` เสมอ
+- `firebase.json` ล็อก `hosting.site` เป็น `fitness-60fbb` และผูก `predeploy` hook (`scripts/check-firebase-project.mjs`) ให้ตรวจสอบ `GCLOUD_PROJECT` กับ `.firebaserc` ทั้งสำหรับ `firestore` และ `hosting` ก่อน deploy ทุกครั้ง

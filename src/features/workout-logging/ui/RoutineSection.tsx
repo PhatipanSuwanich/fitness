@@ -1,14 +1,44 @@
 import { useState } from 'react';
-import { Check, ChevronDown, Flame, Timer, Wind, Youtube } from 'lucide-react';
-import { getExerciseYoutubeUrl, type RoutineStep } from '@/entities/exercise';
+import { Check, ChevronDown, Eye, EyeOff, Flame, Timer, Wind, Youtube } from 'lucide-react';
+import { getExerciseYoutubeUrl, type Exercise, type RoutineStep } from '@/entities/exercise';
+import { ExerciseCanvasPanel, type AnimSpeed } from '@/features/kinematic-animation';
 
 interface RoutineSectionProps {
   variant: 'warmup' | 'cooldown';
   steps: RoutineStep[];
   completedIds: Record<string, boolean>;
   defaultOpen?: boolean;
+  accentColor?: string;
+  showAnimations?: boolean;
+  suspendAnimLoop?: boolean;
+  onOpenCinema?: (
+    exercise: Exercise,
+    phaseTime: number,
+    speed: AnimSpeed,
+    showVectors: boolean,
+  ) => void;
   onToggleStep: (stepId: string) => void;
   onStartTimer: (sec: number, label: string) => void;
+}
+
+function toPreviewExercise(step: RoutineStep, isWarmup: boolean): Exercise {
+  return {
+    id: step.id,
+    name: step.name,
+    defaultSets: 1,
+    repsTarget: step.duration,
+    defaultReps: 10,
+    restSec: step.timerSec ?? 30,
+    badge: isWarmup ? 'วอร์มอัพ' : 'ยืดเหยียด',
+    badgeStyle: isWarmup
+      ? 'bg-amber-500/20 text-amber-300 border-amber-500/35'
+      : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/35',
+    muscleLabel: step.focus,
+    actionLabel: step.actionLabel ?? (isWarmup ? 'ขยับเปิดข้อต่อ' : 'ค่อยๆ ยืดเข้าท่า'),
+    anim: step.anim ?? 'custom',
+    technique: step.cue,
+    youtubeQuery: step.youtubeQuery,
+  };
 }
 
 export function RoutineSection({
@@ -16,14 +46,20 @@ export function RoutineSection({
   steps,
   completedIds,
   defaultOpen = false,
+  accentColor,
+  showAnimations = true,
+  suspendAnimLoop = false,
+  onOpenCinema,
   onToggleStep,
   onStartTimer,
 }: RoutineSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
+  const [animOverrides, setAnimOverrides] = useState<Record<string, boolean>>({});
 
   if (steps.length === 0) return null;
 
   const isWarmup = variant === 'warmup';
+  const resolvedAccent = accentColor ?? (isWarmup ? '#f59e0b' : '#06b6d4');
   const doneCount = steps.filter((step) => completedIds[step.id]).length;
   const allDone = doneCount === steps.length;
 
@@ -43,6 +79,13 @@ export function RoutineSection({
   const activeCheckClass = isWarmup
     ? 'bg-amber-500 text-slate-950 border-amber-400'
     : 'bg-cyan-500 text-slate-950 border-cyan-400';
+
+  const toggleStepAnim = (stepId: string) => {
+    setAnimOverrides((prev) => {
+      const currentOpen = prev[stepId] !== undefined ? prev[stepId] : showAnimations;
+      return { ...prev, [stepId]: !currentOpen };
+    });
+  };
 
   return (
     <div
@@ -89,9 +132,14 @@ export function RoutineSection({
       </button>
 
       {open && (
-        <div className="px-3.5 pb-3.5 space-y-2 border-t border-slate-800/80 pt-3">
+        <div className="px-3.5 pb-3.5 space-y-2.5 border-t border-slate-800/80 pt-3">
           {steps.map((step) => {
             const done = Boolean(completedIds[step.id]);
+            const hasAnim = Boolean(step.anim);
+            const isAnimOpen =
+              hasAnim &&
+              (animOverrides[step.id] !== undefined ? animOverrides[step.id] : showAnimations);
+            const previewExercise = hasAnim ? toPreviewExercise(step, isWarmup) : null;
             const youtubeUrl = getExerciseYoutubeUrl({
               name: step.name,
               youtubeQuery: step.youtubeQuery,
@@ -148,6 +196,31 @@ export function RoutineSection({
                           <span>จับเวลา {step.timerSec} วิ</span>
                         </button>
                       )}
+                      {hasAnim && (
+                        <button
+                          type="button"
+                          onClick={() => toggleStepAnim(step.id)}
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 active:scale-95 transition ${
+                            isAnimOpen
+                              ? isWarmup
+                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                              : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+                          }`}
+                        >
+                          {isAnimOpen ? (
+                            <>
+                              <EyeOff className="w-3 h-3" />
+                              <span>ซ่อนท่า</span>
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="w-3 h-3" />
+                              <span>ดูท่า</span>
+                            </>
+                          )}
+                        </button>
+                      )}
                       <a
                         href={youtubeUrl}
                         target="_blank"
@@ -163,6 +236,18 @@ export function RoutineSection({
                     <p className="text-[11px] text-slate-400 leading-relaxed">{step.cue}</p>
                   </div>
                 </div>
+
+                {isAnimOpen && previewExercise && (
+                  <ExerciseCanvasPanel
+                    exercise={previewExercise}
+                    accentColor={resolvedAccent}
+                    mode={isWarmup ? 'warmup' : 'cooldown'}
+                    suspendLoop={suspendAnimLoop}
+                    onOpenCinema={(phaseTime, speed, showVectors) =>
+                      onOpenCinema?.(previewExercise, phaseTime, speed, showVectors)
+                    }
+                  />
+                )}
               </div>
             );
           })}

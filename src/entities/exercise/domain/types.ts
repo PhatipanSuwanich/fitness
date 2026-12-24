@@ -9,13 +9,17 @@ export type AnimType =
   | 'mid_crossover'
   | 'pec_deck'
   | 'cable_lateral'
+  | 'machine_shoulder_press'
   | 'triceps_pushdown'
+  | 'overhead_cable_triceps'
   | 'lat_pulldown'
   | 'chest_supported_row'
   | 'seated_cable_row'
+  | 'single_arm_cable_row'
   | 'smith_reverse_row'
   | 'straight_arm_pulldown'
   | 'face_pull'
+  | 'machine_preacher_curl'
   | 'cable_bicep_curl'
   | 'goblet_squat'
   | 'rdl'
@@ -24,6 +28,26 @@ export type AnimType =
   | 'cable_leg_curl'
   | 'calf_raise'
   | 'hyperextension'
+  | 'warmup_arm_circles'
+  | 'warmup_external_rotation'
+  | 'warmup_scapular_pushup'
+  | 'warmup_cat_cow'
+  | 'warmup_band_pull_apart'
+  | 'warmup_scapular_pulldown'
+  | 'warmup_ankle_rocks'
+  | 'warmup_leg_swings'
+  | 'warmup_worlds_greatest'
+  | 'warmup_squat_bridge'
+  | 'cooldown_chest_stretch'
+  | 'cooldown_cross_body_shoulder'
+  | 'cooldown_overhead_triceps'
+  | 'cooldown_childs_pose'
+  | 'cooldown_wall_bicep'
+  | 'cooldown_knee_to_chest'
+  | 'cooldown_quad_stretch'
+  | 'cooldown_hamstring_stretch'
+  | 'cooldown_figure4_glute'
+  | 'cooldown_wall_calf'
   | 'custom';
 
 export interface Exercise {
@@ -55,6 +79,8 @@ export interface RoutineStep {
   focus: string;
   cue: string;
   youtubeQuery: string;
+  anim?: AnimType;
+  actionLabel?: string;
 }
 
 export interface DayProgram {

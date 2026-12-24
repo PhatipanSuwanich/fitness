@@ -251,6 +251,19 @@
   animation: urgentHeartbeat 0.85s ease-in-out infinite;
 }
 
+@keyframes overtimeGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 28px 6px rgba(245, 158, 11, 0.32);
+  }
+}
+.rest-overtime {
+  animation: overtimeGlow 1.6s ease-in-out infinite;
+}
+
 .medal-perspective {
   perspective: 700px;
 }
@@ -291,6 +304,7 @@
   .stagger-card,
   .rest-halo,
   .rest-urgent,
+  .rest-overtime,
   .medal-3d,
   .animate-modal {
     animation: none !important;

@@ -6,8 +6,33 @@ let bgAudioEl: HTMLAudioElement | null = null;
 let bgAudioUrl: string | null = null;
 let bgTrackActive = false;
 
+interface NavigatorWithAudioSession extends Navigator {
+  audioSession?: {
+    type: 'auto' | 'playback' | 'transient' | 'transient-solo' | 'ambient' | 'play-and-record';
+  };
+}
+
+/**
+ * Configures Web Audio to use the 'ambient' session on browsers that support
+ * navigator.audioSession (e.g. Safari / iOS 17+ PWA) so short timer beeps mix
+ * cleanly without pausing or interrupting background music/podcasts.
+ */
+export function configureAmbientAudioSession(): void {
+  if (typeof navigator === 'undefined') return;
+  const nav = navigator as NavigatorWithAudioSession;
+  if (!nav.audioSession) return;
+  try {
+    if (nav.audioSession.type !== 'ambient') {
+      nav.audioSession.type = 'ambient';
+    }
+  } catch {
+    // Ignore unsupported or restricted audioSession states
+  }
+}
+
 export function ensureAudioCtx(): void {
   if (typeof window === 'undefined') return;
+  configureAmbientAudioSession();
   if (!audioCtx) {
     const AC =
       window.AudioContext ||

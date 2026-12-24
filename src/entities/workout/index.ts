@@ -11,7 +11,21 @@ export {
   mergeActiveLogs,
   type DailyStats,
 } from './domain/calculations';
-export type { WorkoutProfileRepository, WorkoutSessionRepository } from './domain/repository';
+export {
+  formatThaiMonthYear,
+  getCurrentMonthSelection,
+  getMonthRange,
+  isFutureMonthSelection,
+  isSameMonthSelection,
+  shiftMonthSelection,
+  type MonthSelection,
+  type TimestampRange,
+} from './domain/dateRange';
+export type {
+  WorkoutProfileRepository,
+  WorkoutSessionQueryOptions,
+  WorkoutSessionRepository,
+} from './domain/repository';
 export type {
   ActiveLogs,
   CompletedExercise,

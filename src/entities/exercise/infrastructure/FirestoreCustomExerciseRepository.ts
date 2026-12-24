@@ -63,11 +63,15 @@ export class FirestoreCustomExerciseRepository implements CustomExerciseReposito
 
   async save(uid: string, exercise: Exercise): Promise<void> {
     const docRef = doc(this.db, 'users', uid, 'customExercises', exercise.id);
-    await setDoc(docRef, {
-      ...exercise,
-      isCustom: true,
-      createdAt: exercise.createdAt ?? Date.now(),
-    });
+    const payload = Object.fromEntries(
+      Object.entries({
+        ...exercise,
+        hidden: undefined,
+        isCustom: true,
+        createdAt: exercise.createdAt ?? Date.now(),
+      }).filter(([, value]) => value !== undefined),
+    );
+    await setDoc(docRef, payload);
   }
 
   async delete(uid: string, exerciseId: string): Promise<void> {

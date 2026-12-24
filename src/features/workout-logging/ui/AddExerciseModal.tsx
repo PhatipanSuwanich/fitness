@@ -1,16 +1,25 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { Check, ChevronDown, Plus, Sparkles, X } from 'lucide-react';
 import type { Exercise, WorkoutDay } from '@/entities/exercise';
 import { showToast } from '@/shared';
 
 interface AddExerciseModalProps {
   open: boolean;
   day: WorkoutDay;
+  suggestedExercises?: Exercise[];
+  existingExerciseIds?: string[];
   onClose: () => void;
   onSave: (exercise: Exercise) => Promise<void>;
 }
 
-export function AddExerciseModal({ open, day, onClose, onSave }: AddExerciseModalProps) {
+export function AddExerciseModal({
+  open,
+  day,
+  suggestedExercises = [],
+  existingExerciseIds = [],
+  onClose,
+  onSave,
+}: AddExerciseModalProps) {
   const [name, setName] = useState('');
   const [sets, setSets] = useState('3');
   const [reps, setReps] = useState('10-12');
@@ -19,8 +28,33 @@ export function AddExerciseModal({ open, day, onClose, onSave }: AddExerciseModa
   const [technique, setTechnique] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [addingPresetId, setAddingPresetId] = useState<string | null>(null);
+  const [presetsOpen, setPresetsOpen] = useState(false);
 
   if (!open) return null;
+
+  const existingSet = new Set(existingExerciseIds);
+
+  const handleAddSuggested = async (preset: Exercise) => {
+    if (existingSet.has(preset.id) || submitting || addingPresetId) return;
+
+    const { hidden: _hidden, ...restPreset } = preset;
+    const restoredExercise: Exercise = {
+      ...restPreset,
+      day,
+      isCustom: true,
+      createdAt: Date.now(),
+    };
+
+    try {
+      setAddingPresetId(preset.id);
+      await onSave(restoredExercise);
+      showToast(`เพิ่มท่า "${preset.name}" เรียบร้อยแล้ว`);
+      onClose();
+    } finally {
+      setAddingPresetId(null);
+    }
+  };
 
   const handleSubmit = async () => {
     const trimmed = name.trim();
@@ -48,7 +82,7 @@ export function AddExerciseModal({ open, day, onClose, onSave }: AddExerciseModa
       anim: 'custom',
       technique:
         technique.trim() || 'โฟกัสจังหวะต้านช้าๆ 2 วิ และบีบกล้ามเนื้อเป้าหมายให้เต็มที่',
-      youtubeUrl: youtubeUrl.trim() || undefined,
+      ...(youtubeUrl.trim() ? { youtubeUrl: youtubeUrl.trim() } : {}),
       isCustom: true,
       createdAt: Date.now(),
     };
@@ -78,7 +112,7 @@ export function AddExerciseModal({ open, day, onClose, onSave }: AddExerciseModa
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md glass-card border border-slate-700 rounded-3xl p-5 shadow-2xl space-y-3.5 animate-modal"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto glass-card border border-slate-700 rounded-3xl p-5 shadow-2xl space-y-4 animate-modal"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -93,6 +127,86 @@ export function AddExerciseModal({ open, day, onClose, onSave }: AddExerciseModa
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {suggestedExercises.length > 0 && (
+          <div className="space-y-2">
+            <div className="rounded-2xl bg-slate-950/75 border border-slate-700/80 overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={presetsOpen}
+                onClick={() => setPresetsOpen((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-slate-900/70 transition"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Sparkles className="w-3.5 h-3.5 accent-text shrink-0" />
+                  <span className="text-xs font-bold text-slate-200 truncate">
+                    ท่าแนะนำ (มีแอนิเมชันพร้อมใช้)
+                  </span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0">
+                    {suggestedExercises.length} ท่า
+                  </span>
+                </div>
+                <ChevronDown
+                  className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+                    presetsOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {presetsOpen && (
+                <div className="px-2.5 pb-2.5 pt-1 space-y-2 border-t border-slate-800/80">
+                  {suggestedExercises.map((preset) => {
+                    const alreadyAdded = existingSet.has(preset.id);
+                    const isAdding = addingPresetId === preset.id;
+                    return (
+                      <div
+                        key={preset.id}
+                        className="flex items-center justify-between gap-2.5 rounded-xl bg-slate-900/80 border border-slate-700/70 px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-white truncate">{preset.name}</div>
+                          <div className="text-[11px] text-slate-400 mt-0.5 truncate">
+                            {preset.muscleLabel} • {preset.defaultSets} เซต × {preset.repsTarget}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={alreadyAdded || isAdding || submitting}
+                          onClick={() => void handleAddSuggested(preset)}
+                          className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition ${
+                            alreadyAdded
+                              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 cursor-default'
+                              : 'accent-bg text-white shadow active:scale-95 disabled:opacity-60'
+                          }`}
+                        >
+                          {alreadyAdded ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>เพิ่มแล้ว</span>
+                            </>
+                          ) : (
+                            <>
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>{isAdding ? 'กำลังเพิ่ม...' : 'เพิ่ม'}</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 pt-0.5">
+              <div className="h-px flex-1 bg-slate-800" />
+              <span className="text-[11px] font-semibold text-slate-500">
+                หรือสร้างท่าฝึกใหม่เอง
+              </span>
+              <div className="h-px flex-1 bg-slate-800" />
+            </div>
+          </div>
+        )}
 
         <div className="space-y-3 text-sm">
           <div>

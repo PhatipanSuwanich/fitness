@@ -1,5 +1,10 @@
 import type { WorkoutProfile, WorkoutSession } from './types';
 
+export interface WorkoutSessionQueryOptions {
+  startTimestamp?: number;
+  endTimestamp?: number;
+}
+
 export interface WorkoutProfileRepository {
   subscribe(
     uid: string,
@@ -14,6 +19,7 @@ export interface WorkoutSessionRepository {
     uid: string,
     onData: (sessions: WorkoutSession[]) => void,
     onError: (err: Error) => void,
+    options?: WorkoutSessionQueryOptions,
   ): () => void;
   add(uid: string, session: Omit<WorkoutSession, 'docId'>): Promise<string>;
   setWithId(

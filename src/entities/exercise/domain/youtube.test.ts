@@ -3,13 +3,13 @@ import { DEFAULT_PROGRAMS } from './defaultPrograms';
 import { getExerciseYoutubeUrl } from './youtube';
 
 describe('getExerciseYoutubeUrl', () => {
-  it('generates short-video YouTube search URLs for all 22 default exercises', () => {
+  it('generates short-video YouTube search URLs for all 26 default exercises', () => {
     const allExercises = [
       ...DEFAULT_PROGRAMS.push.exercises,
       ...DEFAULT_PROGRAMS.pull.exercises,
       ...DEFAULT_PROGRAMS.legs.exercises,
     ];
-    expect(allExercises).toHaveLength(22);
+    expect(allExercises).toHaveLength(26);
 
     for (const ex of allExercises) {
       const url = getExerciseYoutubeUrl(ex);

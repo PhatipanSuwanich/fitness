@@ -11,9 +11,14 @@ import {
   SEED_PERSONAL_RECORDS,
   SEED_PREVIOUS_LOGS,
   SEED_WORKOUT_SESSIONS,
+  getCurrentMonthSelection,
+  getMonthRange,
   initDefaultActiveLogs,
+  isFutureMonthSelection,
   mergeActiveLogs,
+  shiftMonthSelection,
   type ActiveLogs,
+  type MonthSelection,
   type PreviousLogs,
   type SyncStatus,
   type WorkoutProfileRepository,
@@ -35,10 +40,17 @@ export interface WorkoutRepositories {
 function buildExercisesMap(
   customExercises: CustomExercisesByDay,
 ): Record<WorkoutDay, Exercise[]> {
+  const buildForDay = (day: WorkoutDay): Exercise[] => {
+    const visibleDefaults = DEFAULT_PROGRAMS[day].exercises.filter((ex) => !ex.hidden);
+    const visibleIds = new Set(visibleDefaults.map((ex) => ex.id));
+    const uniqueCustom = customExercises[day].filter((ex) => !visibleIds.has(ex.id));
+    return [...visibleDefaults, ...uniqueCustom];
+  };
+
   return {
-    push: [...DEFAULT_PROGRAMS.push.exercises.filter((ex) => !ex.hidden), ...customExercises.push],
-    pull: [...DEFAULT_PROGRAMS.pull.exercises.filter((ex) => !ex.hidden), ...customExercises.pull],
-    legs: [...DEFAULT_PROGRAMS.legs.exercises.filter((ex) => !ex.hidden), ...customExercises.legs],
+    push: buildForDay('push'),
+    pull: buildForDay('pull'),
+    legs: buildForDay('legs'),
   };
 }
 
@@ -60,6 +72,11 @@ export function useWorkoutState(
   const [prs, setPrs] = useState<PersonalRecordMap>({});
   const [history, setHistory] = useState<WorkoutSession[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyScope, setHistoryScope] = useState<'month' | 'all'>('month');
+  const [selectedMonth, setSelectedMonth] = useState<MonthSelection>(() =>
+    getCurrentMonthSelection(),
+  );
 
   const isLocalTypingRef = useRef(false);
   const saveDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -175,24 +192,36 @@ export function useWorkoutState(
       () => {},
     );
 
+    return () => {
+      unsubCustom();
+      unsubProfile();
+      unsubPrs();
+    };
+  }, [uid, repos, onSyncStatusChange]);
+
+  useEffect(() => {
+    if (!uid) return;
+    setHistoryLoading(true);
+
+    const queryOptions = historyScope === 'month' ? getMonthRange(selectedMonth) : undefined;
     const unsubHistory = repos.sessionRepo.subscribe(
       uid,
       (sessions) => {
         setHistory(sessions);
         setHistoryLoaded(true);
+        setHistoryLoading(false);
       },
       () => {
         setHistoryLoaded(true);
+        setHistoryLoading(false);
       },
+      queryOptions,
     );
 
     return () => {
-      unsubCustom();
-      unsubProfile();
-      unsubPrs();
       unsubHistory();
     };
-  }, [uid, repos, onSyncStatusChange]);
+  }, [uid, repos.sessionRepo, historyScope, selectedMonth]);
 
   const updateSetField = useCallback(
     (day: WorkoutDay, exId: string, idx: number, field: 'weight' | 'reps', value: string) => {
@@ -328,13 +357,14 @@ export function useWorkoutState(
       await repos.customExerciseRepo.save(uid, exercise);
       const prev = latestRef.current.activeLogs;
       const day = exercise.day ?? 'push';
+      const prevLogSets = latestRef.current.previousLogs[exercise.id] ?? [];
       const nextActive: ActiveLogs = {
         ...prev,
         [day]: {
           ...prev[day],
-          [exercise.id]: Array.from({ length: exercise.defaultSets }, () => ({
-            weight: '',
-            reps: exercise.defaultReps || 10,
+          [exercise.id]: Array.from({ length: exercise.defaultSets }, (_, i) => ({
+            weight: prevLogSets[i]?.weight ?? '',
+            reps: prevLogSets[i]?.reps ?? (exercise.defaultReps || 10),
             done: false,
           })),
         },
@@ -466,8 +496,27 @@ export function useWorkoutState(
     return sessionsToSync.length;
   }, [uid, canUseSeed, repos]);
 
+  const showAllHistory = useCallback(() => {
+    setHistoryScope('all');
+  }, []);
+
+  const showMonthlyHistory = useCallback(() => {
+    setHistoryScope('month');
+  }, []);
+
+  const stepHistoryMonth = useCallback((deltaMonths: number) => {
+    setHistoryScope('month');
+    setSelectedMonth((prev) => {
+      const next = shiftMonthSelection(prev, deltaMonths);
+      if (deltaMonths > 0 && isFutureMonthSelection(next)) {
+        return prev;
+      }
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
-    if (!uid || !historyLoaded || !canUseSeed) return;
+    if (!uid || !historyLoaded || !canUseSeed || historyScope !== 'all') return;
     if (didAutoSeedRef.current === uid) return;
     didAutoSeedRef.current = uid;
     const hasEmptySeedSession = history.some((s) => {
@@ -477,10 +526,10 @@ export function useWorkoutState(
     if (history.length === 0 || hasEmptySeedSession) {
       void importSeedHistory();
     }
-  }, [uid, historyLoaded, canUseSeed, history, importSeedHistory]);
+  }, [uid, historyLoaded, canUseSeed, historyScope, history, importSeedHistory]);
 
   const hasMissingSeedSessions = useMemo(() => {
-    if (!canUseSeed) return false;
+    if (!canUseSeed || historyScope !== 'all') return false;
     const existingById = new Map(
       history.filter((s) => s.docId).map((s) => [s.docId!, s]),
     );
@@ -489,7 +538,7 @@ export function useWorkoutState(
       if (!existing) return true;
       return (existing.exercises?.length ?? 0) === 0 && item.session.exercises.length > 0;
     });
-  }, [canUseSeed, history]);
+  }, [canUseSeed, historyScope, history]);
 
   return {
     exercisesByDay,
@@ -497,7 +546,13 @@ export function useWorkoutState(
     previousLogs,
     prs,
     history,
+    historyScope,
+    selectedMonth,
+    historyLoading,
     hasMissingSeedSessions,
+    showAllHistory,
+    showMonthlyHistory,
+    stepHistoryMonth,
     updateSetField,
     stepWeight,
     stepReps,

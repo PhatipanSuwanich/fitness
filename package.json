@@ -8,7 +8,10 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "deploy": "npm run build && firebase deploy --project fitness-60fbb",
+    "deploy:hosting": "npm run build && firebase deploy --only hosting --project fitness-60fbb",
+    "deploy:firestore": "firebase deploy --only firestore --project fitness-60fbb"
   },
   "dependencies": {
     "firebase": "^11.6.1",

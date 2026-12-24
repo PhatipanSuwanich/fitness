@@ -7,9 +7,14 @@ import {
   orderBy,
   query,
   setDoc,
+  where,
   type Firestore,
+  type QueryConstraint,
 } from 'firebase/firestore';
-import type { WorkoutSessionRepository } from '../domain/repository';
+import type {
+  WorkoutSessionQueryOptions,
+  WorkoutSessionRepository,
+} from '../domain/repository';
 import type { WorkoutSession } from '../domain/types';
 
 export class FirestoreWorkoutSessionRepository implements WorkoutSessionRepository {
@@ -19,9 +24,20 @@ export class FirestoreWorkoutSessionRepository implements WorkoutSessionReposito
     uid: string,
     onData: (sessions: WorkoutSession[]) => void,
     onError: (err: Error) => void,
+    options?: WorkoutSessionQueryOptions,
   ): () => void {
     const colRef = collection(this.db, 'users', uid, 'workoutSessions');
-    const q = query(colRef, orderBy('timestamp', 'desc'));
+    const constraints: QueryConstraint[] = [];
+
+    if (options?.startTimestamp !== undefined) {
+      constraints.push(where('timestamp', '>=', options.startTimestamp));
+    }
+    if (options?.endTimestamp !== undefined) {
+      constraints.push(where('timestamp', '<', options.endTimestamp));
+    }
+    constraints.push(orderBy('timestamp', 'desc'));
+
+    const q = query(colRef, ...constraints);
     return onSnapshot(
       q,
       (snapshot) => {

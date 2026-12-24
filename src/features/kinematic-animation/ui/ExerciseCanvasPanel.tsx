@@ -9,6 +9,7 @@ interface ExerciseCanvasPanelProps {
   exercise: Exercise;
   accentColor: string;
   suspendLoop?: boolean;
+  mode?: 'workout' | 'warmup' | 'cooldown';
   onOpenCinema: (phaseTime: number, speed: AnimSpeed, showVectors: boolean) => void;
 }
 
@@ -16,6 +17,7 @@ export function ExerciseCanvasPanel({
   exercise,
   accentColor,
   suspendLoop = false,
+  mode = 'workout',
   onOpenCinema,
 }: ExerciseCanvasPanelProps) {
   const [paused, setPaused] = useState(false);
@@ -72,16 +74,36 @@ export function ExerciseCanvasPanel({
           }
           if (phaseTextRef.current && phaseDotRef.current) {
             if (tempo.phase === 'concentric') {
-              phaseTextRef.current.textContent = exercise.actionLabel || 'ออกแรง';
+              phaseTextRef.current.textContent =
+                exercise.actionLabel ||
+                (mode === 'cooldown'
+                  ? 'ค่อยๆ ยืดเข้าท่า'
+                  : mode === 'warmup'
+                    ? 'ขยับเปิดข้อต่อ'
+                    : 'ออกแรง');
               phaseTextRef.current.className = 'text-white';
-              phaseDotRef.current.className = 'w-2 h-2 rounded-full accent-bg';
-            } else if (tempo.phase === 'squeeze') {
-              phaseTextRef.current.textContent = 'บีบเกร็งค้าง 1 วิ';
-              phaseTextRef.current.className = 'text-amber-300';
               phaseDotRef.current.className =
-                'w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]';
+                mode === 'cooldown' ? 'w-2 h-2 rounded-full bg-cyan-400' : 'w-2 h-2 rounded-full accent-bg';
+            } else if (tempo.phase === 'squeeze') {
+              phaseTextRef.current.textContent =
+                mode === 'cooldown'
+                  ? 'ค้างหายใจลึกๆ'
+                  : mode === 'warmup'
+                    ? 'ยืดสุด / ค้างเบาๆ'
+                    : 'บีบเกร็งค้าง 1 วิ';
+              phaseTextRef.current.className =
+                mode === 'cooldown' ? 'text-cyan-300' : 'text-amber-300';
+              phaseDotRef.current.className =
+                mode === 'cooldown'
+                  ? 'w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]'
+                  : 'w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]';
             } else {
-              phaseTextRef.current.textContent = 'ผ่อนต้านช้าๆ';
+              phaseTextRef.current.textContent =
+                mode === 'cooldown'
+                  ? 'ผ่อนคลายเบาๆ'
+                  : mode === 'warmup'
+                    ? 'คลายกลับช้าๆ'
+                    : 'ผ่อนต้านช้าๆ';
               phaseTextRef.current.className = 'text-sky-300';
               phaseDotRef.current.className = 'w-2 h-2 rounded-full bg-sky-400';
             }
@@ -94,7 +116,7 @@ export function ExerciseCanvasPanel({
 
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [accentColor, exercise.actionLabel, exercise.anim]);
+  }, [accentColor, exercise.actionLabel, exercise.anim, mode]);
 
   return (
     <div className="mt-3 rounded-2xl overflow-hidden border border-slate-700/75 bg-[#060c18] shadow-inner">
@@ -104,7 +126,12 @@ export function ExerciseCanvasPanel({
           onOpenCinema(prefRef.current.phaseTime, prefRef.current.speed, prefRef.current.showVectors)
         }
       >
-        <canvas ref={canvasRef} className="w-full h-[158px] sm:h-[176px] block" />
+        <canvas
+          ref={canvasRef}
+          className={`w-full block ${
+            mode === 'workout' ? 'h-[158px] sm:h-[176px]' : 'h-[138px] sm:h-[154px]'
+          }`}
+        />
 
         <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-xl bg-slate-950/85 border border-slate-700/80 backdrop-blur text-[10px] font-bold flex items-center gap-1.5 shadow">
           <span ref={phaseDotRef} className="w-2 h-2 rounded-full accent-bg" />

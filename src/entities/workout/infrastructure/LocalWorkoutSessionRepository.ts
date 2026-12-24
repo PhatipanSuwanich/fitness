@@ -1,4 +1,7 @@
-import type { WorkoutSessionRepository } from '../domain/repository';
+import type {
+  WorkoutSessionQueryOptions,
+  WorkoutSessionRepository,
+} from '../domain/repository';
 import type { WorkoutSession } from '../domain/types';
 
 const STORAGE_KEY = 'ppl_workout_sessions_v1';
@@ -16,23 +19,43 @@ function readSessions(): WorkoutSession[] {
   }
 }
 
+function filterByOptions(
+  sessions: WorkoutSession[],
+  options?: WorkoutSessionQueryOptions,
+): WorkoutSession[] {
+  if (!options) return sessions;
+  return sessions.filter((s) => {
+    const ts = s.timestamp || 0;
+    if (options.startTimestamp !== undefined && ts < options.startTimestamp) return false;
+    if (options.endTimestamp !== undefined && ts >= options.endTimestamp) return false;
+    return true;
+  });
+}
+
+interface SessionSubscriber {
+  onData: (sessions: WorkoutSession[]) => void;
+  options?: WorkoutSessionQueryOptions;
+}
+
 export class LocalWorkoutSessionRepository implements WorkoutSessionRepository {
-  private listeners = new Set<(sessions: WorkoutSession[]) => void>();
+  private listeners = new Set<SessionSubscriber>();
 
   private emit(): void {
     const data = readSessions();
-    this.listeners.forEach((fn) => fn(data));
+    this.listeners.forEach((sub) => sub.onData(filterByOptions(data, sub.options)));
   }
 
   subscribe(
     _uid: string,
     onData: (sessions: WorkoutSession[]) => void,
     _onError: (err: Error) => void,
+    options?: WorkoutSessionQueryOptions,
   ): () => void {
-    this.listeners.add(onData);
-    onData(readSessions());
+    const sub: SessionSubscriber = { onData, options };
+    this.listeners.add(sub);
+    onData(filterByOptions(readSessions(), options));
     return () => {
-      this.listeners.delete(onData);
+      this.listeners.delete(sub);
     };
   }
 

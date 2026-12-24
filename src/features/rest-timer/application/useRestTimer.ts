@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ensureAudioCtx, playBeep, playRestCompleteChime } from '@/shared';
+import {
+  cancelBackgroundRestNotification,
+  ensureAudioCtx,
+  formatDuration,
+  playBeep,
+  playRestCompleteChime,
+  scheduleBackgroundRestNotification,
+  showRestNotification,
+  showToast,
+  subscribeRestNotificationConfirm,
+} from '@/shared';
 import { getCompletionAlert, getCountdownAlert } from '../domain/restAlerts';
+import { computeRestClockSnapshot } from '../domain/restClock';
 
 function triggerVibrate(pattern: number | number[] | null): void {
   if (pattern === null || typeof navigator === 'undefined') return;
@@ -11,12 +22,20 @@ function triggerVibrate(pattern: number | number[] | null): void {
   }
 }
 
+function isAppBackgrounded(): boolean {
+  if (typeof document === 'undefined') return false;
+  if (document.hidden) return true;
+  return typeof document.hasFocus === 'function' ? !document.hasFocus() : false;
+}
+
 export interface RestTimerState {
   active: boolean;
+  isCompleted: boolean;
   paused: boolean;
   minimized: boolean;
   totalSec: number;
   remainingSec: number;
+  overtimeSec: number;
   exerciseName: string;
   soundEnabled: boolean;
   notificationPermission: NotificationPermission | 'unsupported';
@@ -29,27 +48,15 @@ function getInitialNotificationPermission(): NotificationPermission | 'unsupport
   return Notification.permission;
 }
 
-function notifyRestFinished(exerciseName: string): void {
-  if (typeof document === 'undefined' || !document.hidden) return;
-  if (typeof window === 'undefined' || !('Notification' in window)) return;
-  if (Notification.permission !== 'granted') return;
-  try {
-    new Notification('หมดเวลาพักแล้ว!', {
-      body: `ลุยเซตต่อไปได้เลย: ${exerciseName || 'พักระหว่างเซต'}`,
-      tag: 'ppl-rest-timer',
-    });
-  } catch {
-    // Ignore notification restrictions on unsupported mobile browsers
-  }
-}
-
 export function useRestTimer() {
   const [state, setState] = useState<RestTimerState>({
     active: false,
+    isCompleted: false,
     paused: false,
     minimized: false,
     totalSec: 90,
     remainingSec: 90,
+    overtimeSec: 0,
     exerciseName: '',
     soundEnabled: true,
     notificationPermission: getInitialNotificationPermission(),
@@ -66,76 +73,178 @@ export function useRestTimer() {
   exerciseNameRef.current = state.exerciseName;
   stateRef.current = state;
 
+  const confirmRestComplete = useCallback(() => {
+    const prev = stateRef.current;
+    const overtime = prev.overtimeSec;
+    endsAtMsRef.current = null;
+    lastBeepSecRef.current = null;
+    completedRef.current = false;
+    void cancelBackgroundRestNotification();
+
+    setState((curr) => ({
+      ...curr,
+      active: false,
+      isCompleted: false,
+      paused: false,
+      minimized: false,
+      remainingSec: curr.totalSec,
+      overtimeSec: 0,
+    }));
+
+    if (prev.isCompleted) {
+      if (overtime > 0) {
+        showToast(`ยืนยันแล้ว! พักเกินเวลาไป +${formatDuration(overtime)}`);
+      } else {
+        showToast('ยืนยันแล้ว! ลุยเซตต่อไปได้เลย');
+      }
+    }
+  }, []);
+
   useEffect(() => {
-    if (!state.active || state.paused) return;
+    return subscribeRestNotificationConfirm(() => {
+      confirmRestComplete();
+    });
+  }, [confirmRestComplete]);
+
+  const isRunningClock = (state.active && !state.paused) || state.isCompleted;
+
+  useEffect(() => {
+    if (!isRunningClock) return;
 
     const syncFromWallClock = () => {
       const endsAt = endsAtMsRef.current;
       if (endsAt === null) return;
 
-      const nextRemaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      const snapshot = computeRestClockSnapshot(endsAt, Date.now());
+      const backgrounded = isAppBackgrounded();
 
-      if (nextRemaining > 0 && nextRemaining <= 5 && lastBeepSecRef.current !== nextRemaining) {
-        lastBeepSecRef.current = nextRemaining;
-        const alert = getCountdownAlert(nextRemaining, soundEnabledRef.current);
-        if (alert.sound === 'countdown') {
-          playBeep(660, 0.08, 0.18, 'sine', true);
+      if (!snapshot.isCompleted) {
+        if (
+          !backgrounded &&
+          snapshot.remainingSec > 0 &&
+          snapshot.remainingSec <= 5 &&
+          lastBeepSecRef.current !== snapshot.remainingSec
+        ) {
+          lastBeepSecRef.current = snapshot.remainingSec;
+          const alert = getCountdownAlert(snapshot.remainingSec, soundEnabledRef.current);
+          if (alert.sound === 'countdown') {
+            playBeep(660, 0.08, 0.16, 'sine', true);
+          }
+          triggerVibrate(alert.vibratePattern);
         }
-        triggerVibrate(alert.vibratePattern);
+
+        setState((prev) =>
+          prev.remainingSec === snapshot.remainingSec && prev.overtimeSec === 0
+            ? prev
+            : { ...prev, remainingSec: snapshot.remainingSec, overtimeSec: 0 },
+        );
+        return;
       }
 
-      if (nextRemaining <= 0 && !completedRef.current) {
+      if (!completedRef.current) {
         completedRef.current = true;
-        endsAtMsRef.current = null;
         const alert = getCompletionAlert(soundEnabledRef.current);
-        if (alert.sound === 'complete') {
-          playRestCompleteChime(true);
+
+        if (backgrounded) {
+          // Use OS / Service Worker notification while backgrounded or unfocused
+          // (e.g. watching video in another app/window/PiP) so we don't interrupt media audio.
+          void showRestNotification({
+            title: 'หมดเวลาพักแล้ว!',
+            body: `กดยืนยันเพื่อเริ่มเซตต่อไป: ${exerciseNameRef.current || 'พักระหว่างเซต'}`,
+            silent: !soundEnabledRef.current,
+            renotify: false,
+            endsAtMs: endsAt,
+            onlyWhenHidden: true,
+          });
+        } else {
+          if (alert.sound === 'complete') {
+            playRestCompleteChime(true);
+          }
+          triggerVibrate(alert.vibratePattern);
+          showToast('หมดเวลาพักแล้ว! กดยืนยันเพื่อเริ่มเซตต่อไป');
         }
-        triggerVibrate(alert.vibratePattern);
-        notifyRestFinished(exerciseNameRef.current);
+
         setState((prev) => ({
           ...prev,
           active: false,
+          isCompleted: true,
+          paused: false,
           remainingSec: 0,
+          overtimeSec: snapshot.overtimeSec,
           minimized: false,
         }));
         return;
       }
 
       setState((prev) =>
-        prev.remainingSec === nextRemaining ? prev : { ...prev, remainingSec: nextRemaining },
+        prev.overtimeSec === snapshot.overtimeSec && prev.isCompleted
+          ? prev
+          : { ...prev, isCompleted: true, remainingSec: 0, overtimeSec: snapshot.overtimeSec },
       );
     };
 
     const intervalId = setInterval(syncFromWallClock, 250);
+
+    let deadlineTimeoutId: ReturnType<typeof setTimeout> | null = null;
+    if (state.active && !state.paused && endsAtMsRef.current !== null) {
+      const msUntilDeadline = Math.max(0, endsAtMsRef.current - Date.now());
+      deadlineTimeoutId = setTimeout(syncFromWallClock, msUntilDeadline + 50);
+    }
+
+    const resyncSwSchedule = () => {
+      const endsAt = endsAtMsRef.current;
+      if (endsAt !== null && !completedRef.current && stateRef.current.active && !stateRef.current.paused) {
+        void scheduleBackgroundRestNotification(
+          endsAt,
+          exerciseNameRef.current || 'พักระหว่างเซต',
+          !soundEnabledRef.current,
+        );
+      }
+    };
+
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         syncFromWallClock();
+      } else {
+        resyncSwSchedule();
       }
     };
+    const onPageHide = () => {
+      resyncSwSchedule();
+    };
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
 
     return () => {
       clearInterval(intervalId);
+      if (deadlineTimeoutId !== null) {
+        clearTimeout(deadlineTimeoutId);
+      }
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
     };
-  }, [state.active, state.paused]);
+  }, [isRunningClock, state.active, state.paused]);
 
   const startRestTimer = useCallback((seconds: number, exerciseName = 'พักระหว่างเซต') => {
     ensureAudioCtx();
     const total = Math.max(10, seconds);
-    endsAtMsRef.current = Date.now() + total * 1000;
+    const endsAt = Date.now() + total * 1000;
+    endsAtMsRef.current = endsAt;
     lastBeepSecRef.current = null;
     completedRef.current = false;
     exerciseNameRef.current = exerciseName;
 
+    void scheduleBackgroundRestNotification(endsAt, exerciseName, !soundEnabledRef.current);
+
     setState((prev) => ({
       ...prev,
       active: true,
+      isCompleted: false,
       paused: false,
       minimized: false,
       totalSec: total,
       remainingSec: total,
+      overtimeSec: 0,
       exerciseName,
     }));
   }, []);
@@ -143,18 +252,28 @@ export function useRestTimer() {
   const adjustRestTimer = useCallback((delta: number) => {
     const prev = stateRef.current;
 
-    if (!prev.active && prev.remainingSec === 0) {
+    if (prev.isCompleted || (!prev.active && prev.remainingSec === 0)) {
       if (delta <= 0) return;
       const nextRem = Math.max(5, delta);
-      endsAtMsRef.current = Date.now() + nextRem * 1000;
+      const endsAt = Date.now() + nextRem * 1000;
+      endsAtMsRef.current = endsAt;
       lastBeepSecRef.current = null;
       completedRef.current = false;
+
+      void scheduleBackgroundRestNotification(
+        endsAt,
+        prev.exerciseName || 'พักระหว่างเซต',
+        !soundEnabledRef.current,
+      );
+
       setState((curr) => ({
         ...curr,
         active: true,
+        isCompleted: false,
         paused: false,
         minimized: false,
         remainingSec: nextRem,
+        overtimeSec: 0,
         totalSec: Math.max(curr.totalSec, nextRem),
       }));
       return;
@@ -167,14 +286,21 @@ export function useRestTimer() {
     const nextRem = Math.max(5, baseRem + delta);
 
     if (prev.active && !prev.paused) {
-      endsAtMsRef.current = Date.now() + nextRem * 1000;
+      const endsAt = Date.now() + nextRem * 1000;
+      endsAtMsRef.current = endsAt;
       lastBeepSecRef.current = null;
       completedRef.current = false;
+      void scheduleBackgroundRestNotification(
+        endsAt,
+        prev.exerciseName || 'พักระหว่างเซต',
+        !soundEnabledRef.current,
+      );
     }
 
     setState((curr) => ({
       ...curr,
       remainingSec: nextRem,
+      overtimeSec: 0,
       totalSec: nextRem > curr.totalSec ? nextRem : curr.totalSec,
     }));
   }, []);
@@ -190,13 +316,20 @@ export function useRestTimer() {
           ? Math.max(1, Math.ceil((endsAtMsRef.current - Date.now()) / 1000))
           : prev.remainingSec;
       endsAtMsRef.current = null;
+      void cancelBackgroundRestNotification();
       setState((curr) => ({ ...curr, paused: true, remainingSec: frozenRem }));
       return;
     }
 
-    endsAtMsRef.current = Date.now() + prev.remainingSec * 1000;
+    const endsAt = Date.now() + prev.remainingSec * 1000;
+    endsAtMsRef.current = endsAt;
     lastBeepSecRef.current = null;
     completedRef.current = false;
+    void scheduleBackgroundRestNotification(
+      endsAt,
+      prev.exerciseName || 'พักระหว่างเซต',
+      !soundEnabledRef.current,
+    );
     setState((curr) => ({ ...curr, paused: false }));
   }, []);
 
@@ -207,22 +340,32 @@ export function useRestTimer() {
   const openRestTimerQuick = useCallback(() => {
     ensureAudioCtx();
     const prev = stateRef.current;
-    if (prev.active || prev.remainingSec === 0) {
+    if (prev.active || prev.isCompleted) {
       setState((curr) => ({ ...curr, minimized: false }));
       return;
     }
     const total = 60;
-    endsAtMsRef.current = Date.now() + total * 1000;
+    const endsAt = Date.now() + total * 1000;
+    endsAtMsRef.current = endsAt;
     lastBeepSecRef.current = null;
     completedRef.current = false;
     exerciseNameRef.current = 'พักระหว่างเซตทั่วไป';
+
+    void scheduleBackgroundRestNotification(
+      endsAt,
+      'พักระหว่างเซตทั่วไป',
+      !soundEnabledRef.current,
+    );
+
     setState((curr) => ({
       ...curr,
       active: true,
+      isCompleted: false,
       paused: false,
       minimized: false,
       totalSec: total,
       remainingSec: total,
+      overtimeSec: 0,
       exerciseName: 'พักระหว่างเซตทั่วไป',
     }));
   }, []);
@@ -231,12 +374,15 @@ export function useRestTimer() {
     endsAtMsRef.current = null;
     lastBeepSecRef.current = null;
     completedRef.current = false;
+    void cancelBackgroundRestNotification();
     setState((prev) => ({
       ...prev,
       active: false,
+      isCompleted: false,
       paused: false,
       minimized: false,
       remainingSec: prev.totalSec,
+      overtimeSec: 0,
     }));
   }, []);
 
@@ -249,6 +395,13 @@ export function useRestTimer() {
     } else {
       triggerVibrate(40);
     }
+    if (prev.active && !prev.paused && endsAtMsRef.current !== null) {
+      void scheduleBackgroundRestNotification(
+        endsAtMsRef.current,
+        prev.exerciseName || 'พักระหว่างเซต',
+        !next,
+      );
+    }
     setState((curr) => ({ ...curr, soundEnabled: next }));
   }, []);
 
@@ -257,12 +410,25 @@ export function useRestTimer() {
     try {
       const result = await Notification.requestPermission();
       setState((prev) => ({ ...prev, notificationPermission: result }));
+      if (result === 'granted') {
+        showToast('เปิดการแจ้งเตือนตอนพับแอปแล้ว');
+        const curr = stateRef.current;
+        if (curr.active && !curr.paused && endsAtMsRef.current !== null) {
+          void scheduleBackgroundRestNotification(
+            endsAtMsRef.current,
+            curr.exerciseName || 'พักระหว่างเซต',
+            !soundEnabledRef.current,
+          );
+        }
+      } else if (result === 'denied') {
+        showToast('การแจ้งเตือนถูกปิดไว้ในตั้งค่าเบราว์เซอร์');
+      }
     } catch {
       // ignore
     }
   }, []);
 
-  const isOverlayOpen = (state.active || state.remainingSec === 0) && !state.minimized;
+  const isOverlayOpen = (state.active || state.isCompleted) && !state.minimized;
 
   return {
     restTimer: state,
@@ -273,6 +439,7 @@ export function useRestTimer() {
     minimizeRestTimer,
     openRestTimerQuick,
     skipRestTimer,
+    confirmRestComplete,
     toggleSound,
     requestNotificationPermission,
   };
